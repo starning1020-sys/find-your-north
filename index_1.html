@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FIND YOUR NORTH</title>
+<meta name="claude:search" content="一個安靜的星空風格自我探索網站，分成八個階段，用自由書寫、多選、排序、光譜滑桿和互動星圖探索興趣、創造方式、在意的問題與理想生活。完成後會產生一份能追溯每個回答的個人探索報告，可匯出 JSON、Markdown、列印或複製。像是一個專屬的宇宙探索艙，而不是性格測驗或職業測驗。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quiet, sincere, unhurried — a private observatory, never a test.
+   IDEA: a navigation console in a small exploration capsule; questions are waypoints, the report is a star chart.
+   PICTURE: a compass rose inside orbit rings on the cover; the curiosity map is a live constellation.
+   COLOUR and TYPE: star-black + deep navy fields, silver ink, ice-blue for the user's marks, warm gold only for "want to try" and actions. Noto Serif TC titles, Noto Sans TC body.
+   LAYOUT: one question per screen in a calm column, progress across the top, controls docked at the bottom on phones. */
+:root{color-scheme:dark;--bg:#050915;--navy:#0b1630;--card:rgba(12,22,46,.78);--ink:#e7ecf3;--mute:#93a0b6;--dim:#5d6a82;--ice:#a3d3f2;--ice2:rgba(163,211,242,.13);--gold:#e5bf7a;--gold2:rgba(229,191,122,.14);--line:rgba(200,216,240,.15);--r:16px;--serif:"Noto Serif TC","Songti TC",serif;--sans:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.7 var(--sans);overflow-x:clip;min-height:100vh;background:radial-gradient(1200px 700px at 80% -10%,#13254a 0%,transparent 60%),radial-gradient(900px 600px at -10% 110%,#0d1d3c 0%,transparent 60%),var(--bg)}
+#sky{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+#app{position:relative;z-index:1}
+h1,h2,h3{font-family:var(--serif);font-weight:700;line-height:1.2;text-wrap:balance;margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+input,textarea,select{font:16px/1.6 var(--sans);color:var(--ink)}
+:focus-visible{outline:2px solid var(--ice);outline-offset:3px;border-radius:8px}
+.mute{color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+
+<style>
+.wrap{max-width:760px;margin:0 auto;padding:0 max(18px,env(safe-area-inset-left)) 0 max(18px,env(safe-area-inset-right))}
+.top{position:sticky;top:0;z-index:5;background:linear-gradient(var(--bg) 70%,transparent);padding-top:max(10px,env(safe-area-inset-top))}
+.top .row{display:flex;align-items:center;gap:12px;height:52px}
+.brand{display:flex;align-items:center;gap:10px;background:none;border:0;padding:6px 0}
+.brand{text-align:left;white-space:nowrap}.brand b{font-family:var(--serif);font-weight:700;letter-spacing:.06em;font-size:15px}
+.brand small{color:var(--mute);font-size:12px}
+.saved{margin-left:auto;font-size:12px;white-space:nowrap;color:var(--dim);transition:color .4s}
+.saved.on{color:var(--ice)}
+.ib{width:44px;height:44px;display:grid;place-items:center;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.03)}
+.ib svg,.btn svg{width:20px;height:20px}
+.prog{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;padding:2px 0 8px}
+.prog i{height:4px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden;position:relative}
+.prog i b{position:absolute;inset:0 auto 0 0;background:var(--ice);opacity:.55;border-radius:4px}
+.prog i.cur b{opacity:1;box-shadow:0 0 10px var(--ice)}
+.where{font-size:13px;color:var(--mute);padding-bottom:6px;display:flex;gap:8px;flex-wrap:wrap}
+.where b{color:var(--ice);font-weight:500}
+</style>
+<div id="app" aria-live="polite"></div>
+
+<style>
+.hero{display:grid;gap:28px;padding:28px 0 120px}
+.compass{width:min(78vw,360px);aspect-ratio:1;margin:8px auto 0;display:block}
+.needle{transform-origin:200px 200px;animation:settle 3.2s cubic-bezier(.2,.7,.2,1) both,drift 9s ease-in-out 3.2s infinite}
+@keyframes settle{0%{transform:rotate(62deg)}55%{transform:rotate(-9deg)}80%{transform:rotate(3deg)}100%{transform:rotate(0)}}
+@keyframes drift{0%,100%{transform:rotate(0)}50%{transform:rotate(2.5deg)}}
+.hero h1{font-size:clamp(34px,8vw,52px);letter-spacing:.04em;text-align:center}
+.hero .sub{font-family:var(--serif);font-size:18px;text-align:center;color:var(--ice);margin:-14px 0 0}
+.hero p{margin:0}
+.princ{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:0;margin:0;list-style:none}
+.princ li{border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:14px;color:var(--mute);background:rgba(255,255,255,.02)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:clamp(18px,4vw,28px);backdrop-filter:blur(6px)}
+.privacy{font-size:14px;color:var(--mute)}
+.privacy b{color:var(--ink);font-weight:500}
+.acts{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.btn{min-height:48px;padding:0 20px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.04);display:inline-flex;align-items:center;gap:8px;justify-content:center;font-size:16px;text-decoration:none;color:var(--ink)}
+.btn.pri{background:var(--ice);color:#06121f;border-color:var(--ice);font-weight:700}
+.btn.gold{background:var(--gold);color:#1c1407;border-color:var(--gold);font-weight:700}
+.btn.ghost{background:none;border-color:transparent;color:var(--mute)}
+.btn.danger{color:#f2b8b0;border-color:rgba(242,184,176,.3)}
+.btn:disabled{opacity:.4;cursor:default}
+</style>
+
+<style>
+.q{padding:18px 0 150px;animation:rise .5s ease both}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.q h2{font-size:clamp(23px,5.2vw,32px);margin:6px 0 10px;outline:none}
+.q .help{color:var(--mute);margin:0 0 20px;font-size:15px}
+.stagehead{text-align:center;padding:40px 0 10px}
+.stagehead .no{font-family:var(--serif);color:var(--gold);font-size:15px;letter-spacing:.12em}
+.stagehead h2{font-size:clamp(32px,8vw,46px);margin:10px 0 14px}
+.stagehead p{max-width:34em;margin:0 auto;color:var(--mute)}
+.stagehead svg{width:120px;height:120px;margin:26px auto 0;display:block;opacity:.9}
+textarea,input[type=text]{width:100%;background:rgba(5,10,24,.6);border:1px solid var(--line);border-radius:12px;padding:14px 16px;resize:vertical}
+textarea{min-height:150px}
+textarea.big{min-height:260px;font-family:var(--serif);line-height:1.9}
+textarea:focus,input[type=text]:focus{border-color:var(--ice);outline:none;box-shadow:0 0 0 3px var(--ice2)}
+::placeholder{color:var(--dim)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.chip{min-height:44px;padding:8px 15px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.03);font-size:15px;text-align:left;line-height:1.4}
+.chip[aria-pressed=true]{border-color:var(--ice);background:var(--ice2);color:#fff;box-shadow:inset 0 0 0 1px var(--ice)}
+.chip.unsure[aria-pressed=true]{border-color:var(--mute);background:rgba(255,255,255,.06);box-shadow:none}
+.lbl{display:block;font-size:14px;color:var(--mute);margin:16px 0 6px}
+.rank ol{list-style:none;padding:0;margin:0 0 16px;display:grid;gap:8px}
+.rank li{display:flex;align-items:center;gap:8px;border:1px solid var(--ice);background:var(--ice2);border-radius:12px;padding:6px 6px 6px 14px}
+.rank li .n{font-family:var(--serif);color:var(--ice);width:1.4em}
+.rank li span{flex:1}
+.rank li button{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:rgba(0,0,0,.2);display:grid;place-items:center}
+.rank li button svg{width:18px;height:18px}
+.rank .empty{border:1px dashed var(--line);border-radius:12px;padding:14px;color:var(--dim);font-size:14px;text-align:center}
+.spec{padding:8px 0 4px}
+.spec .ends{display:flex;justify-content:space-between;gap:16px;font-size:15px;margin-bottom:6px}
+.spec .ends span:last-child{text-align:right}
+input[type=range]{width:100%;height:44px;background:transparent;-webkit-appearance:none;appearance:none}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(90deg,var(--ice2),rgba(163,211,242,.4),var(--ice2))}
+input[type=range]::-moz-range-track{height:4px;border-radius:4px;background:rgba(163,211,242,.3)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:var(--ice);margin-top:-11px;box-shadow:0 0 0 6px var(--ice2),0 0 16px var(--ice)}
+input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radius:50%;background:var(--ice);box-shadow:0 0 16px var(--ice)}
+.unset input[type=range]{opacity:.35}
+.spec .val{font-size:14px;color:var(--ice);min-height:1.6em;text-align:center}
+.unset .val{color:var(--dim)}
+.bal .r{display:grid;grid-template-columns:6.5em minmax(0,1fr) 4.5em;align-items:center;gap:10px}
+.bal .r output{font-size:13px;color:var(--mute);text-align:right}
+.bal .stack{display:flex;height:12px;border-radius:6px;overflow:hidden;margin:12px 0 4px;background:rgba(255,255,255,.05)}
+.bal .stack i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute)}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+</style>
+
+<style>
+.map{position:relative;border:1px solid var(--line);border-radius:var(--r);background:radial-gradient(circle at 50% 40%,rgba(30,60,110,.35),rgba(5,10,24,.7));overflow:hidden}
+.map svg{display:block;width:100%}
+.map .st{cursor:pointer}
+.map .st text{fill:var(--mute);font:13px var(--sans);text-anchor:middle}
+.map .st.on text{fill:#fff}
+.map .st:focus{outline:none}
+.map .st:focus-visible circle.hit{stroke:var(--ice);stroke-width:1.5}
+.maplegend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin:10px 2px 0}
+.panel{margin-top:14px}
+.panel h3{font-size:22px}
+.panel .hint{color:var(--mute);font-size:14px;margin:2px 0 6px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg .chip{flex:1 1 auto;justify-content:center;text-align:center}
+.addrow{display:flex;gap:8px;margin-top:14px}
+.addrow input{flex:1}
+.problist{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:10px}
+.problist li{border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:12px;padding:12px 12px 12px 16px;display:flex;gap:10px;align-items:flex-start;background:rgba(255,255,255,.02)}
+.problist li div{flex:1}
+.problist small{display:block;color:var(--mute);font-size:13px}
+.route{border:1px solid var(--line);border-radius:var(--r);padding:clamp(16px,4vw,24px);margin:0 0 16px;background:var(--card)}
+.route h3{font-size:22px;margin-bottom:6px}
+.route .why{color:var(--ice);margin:0 0 12px;font-family:var(--serif)}
+.route h4{font-size:14px;color:var(--mute);font-weight:500;margin:14px 0 4px}
+.route ul{margin:0;padding-left:1.2em}
+.route .ev li{font-size:15px}
+.route .ev li small{color:var(--dim)}
+.route .warn{border-left:2px solid var(--gold);padding-left:12px;font-size:15px}
+.route .ask{font-family:var(--serif);color:var(--gold)}
+.flag{display:inline-block;font-size:12px;border:1px dashed var(--mute);color:var(--mute);border-radius:999px;padding:1px 10px;margin-left:6px;vertical-align:middle}
+</style>
+
+<style>
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:linear-gradient(transparent,var(--bg) 35%);padding:26px 0 max(14px,env(safe-area-inset-bottom))}
+.nav .wrap{display:flex;gap:10px;align-items:center}
+.nav .sp{flex:1}
+.end{text-align:center;padding:12vh 0 140px}
+.end .poem{font-family:var(--serif);font-size:clamp(19px,4.6vw,24px);line-height:2;max-width:22em;margin:28px auto 40px}
+.end .poem p{margin:0 0 1.2em;opacity:0;animation:rise 1.2s ease forwards}
+.menu{position:fixed;inset:0;z-index:20;background:rgba(3,6,14,.72);backdrop-filter:blur(4px);display:flex;justify-content:flex-end}
+.menu .side{width:min(400px,92vw);height:100%;overflow:auto;background:var(--navy);border-left:1px solid var(--line);padding:max(16px,env(safe-area-inset-top)) 18px 30px}
+.menu .side>div{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.menu ol{list-style:none;padding:0;margin:0 0 20px;display:grid;gap:6px}
+.menu li button{width:100%;min-height:52px;display:flex;align-items:center;gap:12px;text-align:left;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.02);padding:8px 14px}
+.menu li button.cur{border-color:var(--ice)}
+.menu li em{font-style:normal;font-family:var(--serif);color:var(--gold);width:2em}
+.menu li span{flex:1}
+.menu li small{color:var(--mute)}
+.menu .grid{display:grid;gap:8px}
+.dlg{position:fixed;inset:0;z-index:30;background:rgba(3,6,14,.78);display:grid;place-items:center;padding:16px}
+.dlg .box{width:min(560px,100%);max-height:90vh;overflow:auto;background:var(--navy);border:1px solid var(--line);border-radius:var(--r);padding:22px}
+.dlg h3{font-size:22px;margin-bottom:8px}
+.dlg label.ck{display:flex;gap:10px;align-items:center;min-height:40px}
+.dlg input[type=checkbox]{width:20px;height:20px;accent-color:var(--ice)}
+.dlg textarea{min-height:220px;font:13px/1.5 ui-monospace,Menlo,monospace}
+.toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:40;background:var(--ice);color:#06121f;padding:10px 18px;border-radius:999px;font-size:15px;font-weight:500;box-shadow:0 8px 30px rgba(0,0,0,.4);max-width:90vw}
+</style>
+
+<style>
+.rep{padding:18px 0 140px}
+.rep header.rh{text-align:center;padding:24px 0 10px}
+.rep header.rh h1{font-size:clamp(26px,6vw,40px);letter-spacing:.03em}
+.rep header.rh p{color:var(--mute);margin:8px 0 0}
+.tool{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:18px 0}
+.tool .btn{font-size:15px;padding:0 12px}
+.tool .btn.share{grid-column:1/-1}
+.keys{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:14px;color:var(--mute);margin:6px 0 20px}
+.tag{display:inline-block;font-size:12px;border-radius:6px;padding:0 7px;margin-right:8px;white-space:nowrap;vertical-align:1px}
+.tag.S{background:var(--ice2);color:var(--ice);border:1px solid rgba(163,211,242,.4)}
+.tag.I{background:var(--gold2);color:var(--gold);border:1px solid rgba(229,191,122,.4)}
+.tag.U{border:1px dashed var(--mute);color:var(--mute)}
+.sec{border-top:1px solid var(--line);padding:22px 0 8px}
+.sec h2{font-size:22px;margin-bottom:12px}
+.sec h2 em{font-style:normal;color:var(--gold);font-size:15px;margin-right:10px}
+.sec ul.it{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.sec ul.it li{line-height:1.65}
+.sec ul.it li small{display:block;color:var(--dim);font-size:13px;margin-top:2px}
+.bars{display:grid;gap:6px;margin:4px 0 16px}
+.bars .b{display:grid;grid-template-columns:7.5em minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:14px}
+.bars .t{height:8px;border-radius:4px;background:rgba(255,255,255,.06);overflow:hidden}
+.bars .t i{display:block;height:100%;background:var(--ice);border-radius:4px}
+.bars .b.try .t i{background:var(--gold)}
+.bars small{color:var(--mute);text-align:right}
+.letter{font-family:var(--serif);white-space:pre-wrap;border:1px solid var(--line);border-radius:12px;padding:18px;background:rgba(255,255,255,.02);line-height:1.9}
+.printnote{display:none}
+@media print{
+ body{background:#fff!important;color:#111}.rep header.rh p{color:#333!important}#sky,.top,.nav,.noprint,.toast{display:none!important}
+ .rep{padding:0}.sec{break-inside:avoid-page;border-color:#ccc}.mute,.sec ul.it li small,.bars small{color:#555!important}
+ .tag.S{color:#0b4b78;background:#e5f1fa}.tag.I{color:#7a5410;background:#fbf0dc}.tag.U{color:#555}.route{background:#fff;border-color:#ccc}.route .why,.route .ask{color:#333}.letter{background:#fff;border-color:#ccc}.bars .t{background:#eee}.bars .t i{background:#4a86b4}
+}
+body.printmode{background:#fff;color:#111}
+body.printmode #sky,body.printmode .top,body.printmode .nav,body.printmode .noprint{display:none!important}
+body.printmode .printnote{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;background:#f3f5f8;color:#222;border-radius:12px;padding:12px 16px;margin:16px 0;font-size:14px}
+body.printmode .printnote .btn{color:#111;border-color:#bbb;background:#fff}
+body.printmode .rep header.rh p{color:#333!important}body.printmode .mute,body.printmode .sec ul.it li small,body.printmode .bars small,body.printmode .route h4{color:#555}
+body.printmode .sec,body.printmode .route,body.printmode .letter{border-color:#ddd;background:#fff}
+body.printmode .tag.S{color:#0b4b78;background:#e5f1fa}body.printmode .tag.I{color:#7a5410;background:#fbf0dc}body.printmode .tag.U{color:#555;border-color:#999}
+body.printmode .route .why,body.printmode .route .ask,body.printmode .sec h2 em{color:#7a5410}body.printmode .bars .t{background:#eee}body.printmode .bars .t i{background:#4a86b4}
+@media(max-width:560px){.bars .b{grid-template-columns:5.6em minmax(0,1fr) 4.6em}.bal .r{grid-template-columns:5.4em minmax(0,1fr) 4em}}
+</style>
+
+<script>
+{
+/* ---------- utilities ---------- */
+const KEY='fyn.v1';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const txt=v=>typeof v==='string'&&v.trim()?v.trim():'';
+const sel=v=>v&&v.sel!=null?(Array.isArray(v.sel)?v.sel:[v.sel]).filter(Boolean):[];
+const P='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">';
+const IC={
+ left:P+'<path d="M19 12H5M12 19l-7-7 7-7"/></svg>',right:P+'<path d="M5 12h14M12 5l7 7-7 7"/></svg>',
+ menu:P+'<path d="M4 7h16M4 12h16M4 17h10"/></svg>',x:P+'<path d="M18 6 6 18M6 6l12 12"/></svg>',
+ up:P+'<path d="m18 15-6-6-6 6"/></svg>',down:P+'<path d="m6 9 6 6 6-6"/></svg>',
+ dl:P+'<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>',copy:P+'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
+ print:P+'<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/></svg>',
+ share:P+'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>',
+ trash:P+'<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>',plus:P+'<path d="M12 5v14M5 12h14"/></svg>',
+ compass:P+'<circle cx="12" cy="12" r="10"/><path d="m16.2 7.8-2.1 6.3-6.3 2.1 2.1-6.3z"/></svg>',
+ doc:P+'<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>'
+};
+
+/* ---------- content ---------- */
+const FIELDS=[['mech','機械與機構','東西怎麼動、怎麼受力、怎麼組合'],['elec','電子工程','電流、訊號與元件'],['code','程式設計','用程式描述和控制事物'],['ai','人工智慧','讓機器學習與判斷'],['phys','物理','物質與宇宙運作的規則'],['math','數學','結構、模式與證明'],['bio','生物科技','生命的機制與應用'],['mat','材料科學','東西由什麼構成、為何有那些性質'],['arch','建築與空間','人如何在空間裡生活'],['prod','產品設計','物品如何被使用、被感受'],['art','藝術與創作','表達、感受與美'],['psy','心理學','人為什麼這樣想、這樣做'],['phil','哲學','意義、存在與思考本身'],['biz','商業與創業','讓想法成為能持續運作的事'],['nature','自然與環境','生態、氣候與地球'],['social','社會創新','用新方法改善群體的處境']].map(([id,name,hint])=>({id,name,hint}));
+const LV=['未標記','沒什麼感覺','有一點','好奇','很想深入'];
+const EXP={none:'沒有',some:'一點點',yes:'有'};
+const START=['先觀察問題','畫出可能的機構','研究背後原理','找其他領域的解決方法','直接做一個簡單原型','找人討論'];
+const BAL=['工作','創作','研究','家庭與關係','休息'];
+const BALC=['#a3d3f2','#e5bf7a','#7fa8e0','#c9b3e8','#8fd1b8'];
+const BALL=['幾乎沒有','少一些','適中','多一些','很多'];
+const UNS='還不確定';
+const NOTSTART='先放著，過一陣子再回來',QUIT='可能就不做了';
+
+const STAGES=[
+{id:'s1',no:'01',title:'現在的你',lead:'先不談未來。只是停下來，看看此刻的自己在哪裡。每一題都可以只寫幾個字，也可以跳過。',qs:[
+ {id:'s1_think',t:'最近常想的事',type:'text',p:'最近，你最常思考的是什麼？',h:'不用整理好。想到什麼就寫什麼。',ph:'例如：一個問題、一件事、一個人、一種感覺……'},
+ {id:'s1_lost',t:'讓你迷茫的事',type:'text',p:'有什麼事情讓你感到迷茫？',h:'迷茫不代表沒有方向，有時候只是方向還沒被說出來。'},
+ {id:'s1_lost_kind',t:'迷茫的樣子',type:'multi',when:a=>txt(a.s1_lost),p:'這份迷茫，比較接近哪些感覺？',h:'可以多選，也可以都不像。',opts:['不知道自己真正喜歡什麼','喜歡的事情太多，不知道怎麼選','知道想做什麼，但不確定做不做得到','擔心選錯','感覺到別人的期待','不知道學的東西有什麼用','說不太上來'],other:true},
+ {id:'s1_lack',t:'目前缺少的',type:'multi',p:'你覺得自己目前缺少什麼？',h:'選幾個接近的，或在下面用自己的話說。',opts:['時間','方向感','某種知識或技能','一起做事的人','信心','休息','資源或工具','一個可以專心的問題',UNS],note:'用自己的話補充（可不填）'},
+ {id:'s1_unsure',t:'對未來最不確定的',type:'text',p:'你對未來最不確定的部分是什麼？'},
+ {id:'s1_wanted',t:'想做卻還沒開始的事',type:'text',p:'有什麼事情其實很想做，卻一直沒有開始？'},
+ {id:'s1_wanted_block',t:'還沒開始的原因',type:'multi',when:a=>txt(a.s1_wanted),p:'是什麼讓它還沒開始？',opts:['時間不夠','不知道從哪裡開始','怕做不好','缺工具或資源','覺得它不夠重要','還沒找到一起的人','其實還沒想清楚'],other:true},
+ {id:'s1_free',t:'不考慮期待時最想做的',type:'text',p:'如果不用考慮任何人的期待，你現在最想做什麼？',h:'包括家人、老師、朋友、隊友，也包括「過去的自己」。'}
+]},
+{id:'s2',no:'02',title:'讓你投入的事物',lead:'不是你擅長什麼，而是什麼會讓你自然地靠近。',qs:[
+ {id:'s2_flow',t:'容易忘記時間的事',type:'multi',p:'做什麼事情時，你容易忘記時間？',h:'可以多選。沒有哪個選項比較好。',opts:['拆解或修理東西','畫草圖、構思機構','寫程式、除錯','接電路、焊接','讀某個主題讀到停不下來','觀察自然或街上的現象','跟人討論想法','做音樂、影像或美術','寫字、整理思緒','研究遊戲或規則的設計','運動或身體活動','規劃一件事、組織一群人'],other:true},
+ {id:'s2_loop',t:'會一直想的問題',type:'text',p:'什麼問題會讓你忍不住一直思考？',h:'可以是很大的問題，也可以是很小、很奇怪的問題。'},
+ {id:'s2_time',t:'主動花很多時間的事',type:'text',p:'你曾經為了什麼事情，主動花了很多時間？',h:'不論有沒有完成、有沒有被看見。'},
+ {id:'s2_rank',t:'過程中最喜歡的部分',type:'rank',p:'在一件事情的過程中，你最喜歡哪些部分？',h:'依序點選，最先點的就是最喜歡的。不需要全部排完。',items:['發現問題','想出方法','動手製作','理解背後原理','看到成果被使用','和別人分享成果']},
+ {id:'s2_curious',t:'曾經強烈好奇的領域',type:'text',p:'你是否曾經對某個領域產生強烈的好奇？那是什麼？',h:'就算後來沒有繼續，也可以寫下來。'},
+ {id:'s2_nofame',t:'沒有外界認可時仍想做的',type:'text',p:'如果沒有獎項、金錢或外界認可，你還會想做什麼？'}
+]},
+{id:'s3',no:'03',title:'你的創造方式',lead:'每個人產生想法、完成作品的方式都不同。這裡只是描述，不是比較。',qs:[
+ {id:'s3_start',t:'面對新問題的起點',type:'multi',p:'假設你發現一個生活中從未被妥善解決的問題，你會怎麼開始？',h:'可以多選，也可以寫下你真正會做的第一步。',opts:START,other:true},
+ {id:'s3_enjoy',t:'最享受的環節',type:'single',p:'在這些環節裡，你最享受哪一個？為什麼？',h:'選一個最接近的，再說說原因。',opts:a=>{const s=sel(a.s3_start);const o=a.s3_start&&txt(a.s3_start.other);const r=s.length?s.slice():START.slice();if(o)r.push('其他：'+o);return r},note:'為什麼是這個環節？'},
+ {id:'s3_origin',t:'從零開始 ↔ 改善既有',type:'spec',p:'你比較喜歡從零開始創造，還是改善既有的事物？',left:'從零開始創造',right:'改善既有事物'},
+ {id:'s3_solo',t:'自己完成 ↔ 與人合作',type:'spec',p:'做作品的時候，你喜歡自己完成，還是與別人合作？',left:'自己完成',right:'與別人合作'},
+ {id:'s3_care',t:'作品中最在意的',type:'rank',p:'一件作品裡，你最在意的是什麼？',h:'依序點選，排出你在意的先後。',items:['創意','功能','原理','實際影響','外觀與感受','過程本身的樂趣'],note:'有清單外的？寫在這裡'},
+ {id:'s3_fail',t:'作品失敗時的反應',type:'multi',p:'當作品失敗時，你通常會怎麼反應？',h:'誠實就好。每一種反應都很正常。',opts:['想立刻找出原因','換一個完全不同的方法','找人一起看',NOTSTART,'有點沮喪，需要時間消化','覺得失敗也是有趣的資訊',QUIT],other:true},
+ {id:'s3_fail_why',t:'作品被放下的原因',type:'text',when:a=>sel(a.s3_fail).some(x=>x===NOTSTART||x===QUIT),p:'那些被放下的作品，通常是因為什麼？',h:'失去興趣、卡在某個知識、缺工具、時間不夠……都是線索。'}
+]},
+{id:'s4',no:'04',title:'你的好奇心地圖',lead:'每一顆星是一個領域。點開它，標記你的好奇程度。這不是能力評分——好奇和擅長是兩件不同的事。',qs:[
+ {id:'s4_map',t:'好奇心星圖',type:'starmap',p:'點選星星，標記你對每個領域的好奇。',h:'可以只標記幾顆。也可以加入清單裡沒有的領域。'},
+ {id:'s4_note',t:'看著星圖的發現',type:'text',p:'看著自己的星圖，有沒有發現什麼？',h:'例如：哪些星星彼此相連？有沒有讓你意外的？',ph:'可以不寫'}
+]},
+{id:'s5',no:'05',title:'你想解決什麼問題？',lead:'比起「以後要做什麼工作」，也許更值得問的是：你在意世界上的哪些事？',qs:[
+ {id:'s5_world',t:'在意的世界問題',type:'text',p:'世界上有哪些問題讓你在意？'},
+ {id:'s5_box',t:'問題收集箱',type:'problembox',p:'問題收集箱',h:'生活中讓你想改變的不方便、值得研究的現象、讓你在意的處境——想到一個就放進來。之後隨時可以回來補。'},
+ {id:'s5_whom',t:'希望幫助的對象',type:'multi',p:'你希望自己的作品幫助誰？',opts:['自己','身邊的人','某個特定族群','學生或學習者','動物或自然','還沒想過這件事'],note:'如果有特定的對象，寫在這裡'},
+ {id:'s5_scope',t:'希望改變的層次',type:'multi',p:'你希望改變的是什麼層次的事？',h:'可以多選。',opts:['個人的日常生活','社會','科技本身','人類理解世界的方式','自然環境',UNS],other:true},
+ {id:'s5_infinite',t:'無限資源時想解決的問題',type:'text',p:'如果有無限的資源，你最想解決什麼問題？',h:'不用考慮做不做得到。'}
+]},
+{id:'s6',no:'06',title:'理想的生活與工作環境',lead:'方向不只是職業，也是你想怎麼過日子。每一題都可以選「目前不確定」。',qs:[
+ {id:'s6_social',t:'安靜獨立 ↔ 熱鬧合作',type:'spec',p:'你喜歡安靜獨立地工作，還是熱鬧地合作？',left:'安靜獨立',right:'熱鬧合作'},
+ {id:'s6_freedom',t:'時間被安排 ↔ 自由安排',type:'spec',p:'你希望有多少自由安排時間的空間？',left:'有清楚的安排',right:'幾乎完全自由'},
+ {id:'s6_pace',t:'穩定深入 ↔ 快速變化',type:'spec',p:'你喜歡穩定深入的研究，還是快速變化的專案？',left:'穩定深入的研究',right:'快速變化的專案'},
+ {id:'s6_place',t:'想工作的地方',type:'multi',p:'你想在什麼樣的地方工作？',opts:['實驗室','工作室或工坊','戶外與自然環境','辦公室','家裡','學校或教學現場','經常移動、到處跑',UNS],other:true},
+ {id:'s6_balance',t:'生活的比重',type:'balance',p:'未來的生活裡，你希望這些部分各佔多少？',h:'拖動每一條。不需要加總到某個數字。'},
+ {id:'s6_pay',t:'願意為理想付出的',type:'multi',p:'你願意為理想付出什麼？',opts:['長時間的投入','一段時間較低的收入','搬到別的城市或國家','重新學很多東西','承擔失敗的風險','較少的休閒時間',UNS],note:'補充（可不填）'},
+ {id:'s6_keep',t:'不想犧牲的生活條件',type:'multi',p:'有什麼生活條件是你不想犧牲的？',opts:['睡眠與健康','與家人朋友的時間','自由','經濟上的穩定','做自己有興趣的事','住在喜歡的地方',UNS],note:'用自己的話說（可不填）'}
+]},
+{id:'s7',no:'07',title:'未來的可能性',lead:'根據你前面的回答，這裡整理出幾條可以去走走看的路。它們不是結果，也不是建議你成為誰——只是值得試探的方向。',qs:[
+ {id:'s7_routes',t:'探索路線',type:'routes',p:'幾條可能的探索路線',h:'每條路線都標出它和你哪些回答有關。讀完後，可以標記你的感覺。'},
+ {id:'s7_missing',t:'被漏掉的方向',type:'text',p:'這些路線之外，有沒有你覺得被漏掉的方向？',h:'也可以寫：哪一條讓你有點抗拒，為什麼。'}
+]},
+{id:'s8',no:'08',title:'寫給未來自己的信',lead:'最後，留一些話給三年後的自己。',qs:[
+ {id:'s8_letter',t:'給三年後的信',type:'text',big:true,p:'如果三年後的你回頭看現在，你希望那時的自己已經開始做了什麼？',ph:'親愛的三年後的我：'},
+ {id:'s8_explore',t:'現在最想探索的事情',type:'text',p:'我現在最想探索的事情是——'},
+ {id:'s8_first',t:'第一個行動',type:'text',p:'我想開始的第一個行動是——',h:'越小越好。小到這個星期就能做。'},
+ {id:'s8_remember',t:'不要忘記的',type:'text',p:'我希望未來的自己不要忘記——'}
+]}];
+STAGES.forEach(st=>st.qs.forEach(q=>q.st=st));
+const ALLQ=STAGES.flatMap(st=>st.qs);
+const QBY=Object.fromEntries(ALLQ.map(q=>[q.id,q]));
+
+const ROUTES=[
+{id:'inv',name:'發明與機構設計',why:'把日常裡的不方便轉成可以運作的機構——想法會變成摸得到的東西。',
+ abil:['機構與力學的基本直覺','從草圖到 3D 建模（如 Onshape、Fusion）','材料與加工方式','把構想寫成清楚的說明或專利概念'],
+ care:'如果你享受的是「想到點子」，而不是「把它反覆修到能用」，長時間的迭代與細節可能會消耗熱情。',
+ proj:'從問題收集箱挑一個不方便，兩週內用紙板、3D 列印或現成零件做出一個粗糙原型，記下每次修改的原因。',
+ ask:'當原型第五次失敗時，我更想找出原因，還是更想去做下一個新點子？',
+ f:{mech:1,prod:.6,phys:.4,mat:.4},flow:['拆解或修理東西','畫草圖、構思機構'],rank:['想出方法','動手製作'],start:['畫出可能的機構','直接做一個簡單原型'],cares:['功能'],scope:['個人的日常生活'],place:['工作室或工坊'],kw:['機構','發明','結構','零件','齒輪','彈簧','折疊','改良','工具']},
+{id:'smart',name:'電子與智慧裝置',why:'讓物件能感覺、判斷與回應——硬體和程式在同一個東西裡相遇。',
+ abil:['感測器與訊號處理','Python 或 C/C++ 嵌入式程式','電路設計與人體電子安全','資料紀錄與視覺化'],
+ care:'電子很容易變成「因為會做，所以一直被找去做」。值得分辨：你喜歡的是電路本身，還是電路讓某件事成真的那一刻？',
+ proj:'做一個能連續一週記錄某種環境數據（光、聲音、溫度、震動）的小裝置，最後用 Python 畫出你從數據裡看見的一件事。',
+ ask:'如果把電路交給別人，只留下構想與用途，我會覺得輕鬆，還是覺得少了什麼？',
+ f:{elec:1,code:.7,ai:.4},flow:['接電路、焊接','寫程式、除錯'],rank:['動手製作'],start:['直接做一個簡單原型'],cares:['功能'],scope:['科技本身'],place:['實驗室','工作室或工坊'],kw:['電路','感測','sensor','Arduino','晶片','訊號','裝置','電子']},
+{id:'robot',name:'機器人與自動化',why:'機構、電子與程式整合成一個會自己動、會回應環境的系統。',
+ abil:['控制的基本概念（回授、PID）','馬達、感測器與機構的整合','系統除錯與團隊分工','用程式描述行為'],
+ care:'機器人專案通常需要團隊與長時間整合，很多時間花在「讓它穩定」而不是「讓它新穎」。',
+ proj:'把生活中一個重複的動作自動化（定時、追光、分類……），先只做到「一半自動」就好。',
+ ask:'我比較在意它「會動」，還是在意它「動得剛好解決了問題」？',
+ f:{mech:.6,elec:.6,code:.6,ai:.6},flow:['寫程式、除錯','拆解或修理東西'],rank:['動手製作'],start:['直接做一個簡單原型'],cares:['功能'],scope:['科技本身'],place:['實驗室'],kw:['機器人','自動','控制','馬達','無人']},
+{id:'product',name:'產品設計與以人為本的創新',why:'從使用的人出發，決定一個東西應該長什麼樣、怎麼被使用。',
+ abil:['觀察與訪談使用者','快速原型與使用測試','造型、材質與介面','把取捨說清楚'],
+ care:'產品設計需要大量妥協（成本、使用者、市場）。如果你更享受技術上最純粹的解法，可能會覺得受限。',
+ proj:'觀察三個人使用同一件日常物品，記下他們沒說出口的小困擾，再畫出三種改法請他們挑選。',
+ ask:'當使用者想要的和我覺得最聰明的設計不同時，我會怎麼選？',
+ f:{prod:1,art:.4,psy:.4,arch:.4},flow:['畫草圖、構思機構'],rank:['看到成果被使用','發現問題'],start:['先觀察問題','找人討論'],cares:['外觀與感受','實際影響'],scope:['個人的日常生活'],whom:['身邊的人','某個特定族群'],place:['工作室或工坊'],kw:['使用者','好用','設計','體驗','產品','方便']},
+{id:'science',name:'科學研究與實驗',why:'不急著做出產品，而是弄清楚世界為什麼這樣運作。',
+ abil:['提出可以被檢驗的問題','實驗設計與控制變因','數據分析（Python）','閱讀與撰寫研究（英文）'],
+ care:'研究的節奏通常很慢，答案可能是「還不知道」。如果你需要看見成果被使用才有動力，要留意這點。',
+ proj:'從你在意的現象裡挑一個，設計一個能在家或學校完成的小實驗：一個假設、一個變因、十次以上的量測。',
+ ask:'如果研究了三個月，結論是「原本的想法是錯的」，我會覺得浪費，還是覺得有收穫？',
+ f:{phys:1,math:.7,bio:.6,mat:.6,nature:.3},flow:['讀某個主題讀到停不下來','觀察自然或街上的現象'],rank:['理解背後原理','發現問題'],start:['研究背後原理','先觀察問題'],cares:['原理'],scope:['人類理解世界的方式'],place:['實驗室'],pace:'deep',kw:['為什麼','原理','研究','實驗','宇宙','物理','現象','理論']},
+{id:'cross',name:'跨領域探索與研究',why:'有些問題本來就需要好幾個領域一起回答——好奇心不只停在一處，本身就是一種方向。',
+ abil:['在不同領域之間翻譯概念','快速入門新領域的方法','找到不同背景的合作者','整理與寫作'],
+ care:'跨領域容易被誤會成「什麼都碰一點」。關鍵是找到一個能把這些領域串起來的問題。',
+ proj:'選兩個你標為好奇、看似無關的領域，找一個同時需要兩者的問題，寫一頁「如果要研究這個，我需要知道什麼」。',
+ ask:'有沒有一個問題，是我只用一個領域永遠答不完的？',
+ f:{phil:.4,psy:.3},flow:['讀某個主題讀到停不下來'],start:['找其他領域的解決方法'],scope:['人類理解世界的方式'],kw:['跨','結合','不同領域','整合']},
+{id:'venture',name:'科技創業與社會創新',why:'把一個想法變成能持續運作、能被很多人使用的東西。',
+ abil:['理解使用者與市場','團隊合作與溝通','簡單的財務與規劃','說故事與簡報'],
+ care:'創業需要大量非技術的工作（溝通、銷售、行政）。如果你最享受的是安靜地做東西，這部分可能會很累。',
+ proj:'把一個作品或點子拿去問十個可能的使用者：「你會用嗎？會為它付出什麼？」把回答整理成一頁。',
+ ask:'比起做出東西，我是否也享受「讓別人願意使用」的過程？',
+ f:{biz:1,social:.7},flow:['規劃一件事、組織一群人','跟人討論想法'],rank:['看到成果被使用','和別人分享成果'],start:['找人討論'],cares:['實際影響'],scope:['社會'],pace:'fast',kw:['創業','團隊','公司','市場','商業','社會']},
+{id:'techart',name:'科技藝術與互動創作',why:'用技術創造感受而不只是功能——作品的價值在於它讓人經驗到什麼。',
+ abil:['互動設計與感測','視覺、聲音或空間的表達','創作論述與寫作','展覽與現場整合'],
+ care:'藝術的評價標準比較模糊，也比較少「正確答案」。如果你需要清楚的功能目標，可能要找到自己的評判方式。',
+ proj:'做一個只為了引發一種感受（而不是解決問題）的小型互動作品，請三個人體驗後描述他們的感覺。',
+ ask:'當作品「沒有用」卻讓人停下來時，我會覺得它完成了嗎？',
+ f:{art:1,elec:.3,code:.3,arch:.3},flow:['做音樂、影像或美術'],rank:['和別人分享成果'],cares:['創意','外觀與感受','過程本身的樂趣'],place:['工作室或工坊'],kw:['藝術','作品','展覽','音樂','影像','感受','美']},
+{id:'mind',name:'人、心智與意義的探索',why:'有些問題不是關於東西，而是關於人怎麼想、怎麼感受、為什麼這樣活。',
+ abil:['閱讀與論證','觀察與訪談','認知科學或實驗心理學的方法','把抽象的想法寫清楚'],
+ care:'這類問題很少有立即可見的成果，節奏也可能和「動手做」差很多。',
+ proj:'選一個你常想的、關於人的問題，訪談五個人，整理出三個你沒預料到的發現。',
+ ask:'我對「人」的好奇，是想理解它，還是想為它做些什麼？',
+ f:{psy:1,phil:1,ai:.3,bio:.2},flow:['跟人討論想法','寫字、整理思緒','讀某個主題讀到停不下來'],rank:['理解背後原理'],cares:['原理'],scope:['人類理解世界的方式'],pace:'deep',kw:['心理','意識','大腦','情緒','哲學','存在','意義','時間','人為什麼']},
+{id:'earth',name:'自然、環境與永續',why:'在意的不只是人，也包括生態、氣候與我們依賴的地球系統。',
+ abil:['田野觀察與紀錄','環境數據的量測','生態或材料的基本知識','與社會溝通議題'],
+ care:'環境議題常常很大、很慢，也牽涉政治與經濟，個人的成果感可能比較低。',
+ proj:'在住家或學校附近找一個自然現象（水、植物、溫度、鳥），連續記錄兩週，寫下一個你想追問的問題。',
+ ask:'我想做的是理解自然、保護自然，還是用技術介入自然？',
+ f:{nature:1,bio:.5,mat:.3,social:.3},flow:['觀察自然或街上的現象'],scope:['自然環境'],whom:['動物或自然'],place:['戶外與自然環境'],kw:['環境','自然','氣候','生態','永續','動物','植物','海']}
+];
+const CLUSTER={mech:'工程',elec:'工程',code:'工程',ai:'工程',mat:'工程',phys:'科學',math:'科學',bio:'科學',psy:'人文',phil:'人文',art:'人文與設計',arch:'人文與設計',prod:'人文與設計',biz:'社會',nature:'社會與自然',social:'社會'};
+
+/* ---------- state ---------- */
+const fresh=()=>({v:1,view:'home',cur:null,a:{},fields:{},custom:[],problems:[],sel:null,startedAt:null,completedAt:null,updatedAt:null});
+let S;
+try{S=Object.assign(fresh(),JSON.parse(localStorage.getItem(KEY)||'null')||{})}catch(e){S=fresh()}
+if(!S.a||typeof S.a!=='object')S.a={};
+let saveT=null,storageOK=true;
+function save(){clearTimeout(saveT);saveT=setTimeout(()=>{S.updatedAt=new Date().toISOString();try{localStorage.setItem(KEY,JSON.stringify(S));storageOK=true;flashSaved()}catch(e){storageOK=false;flashSaved()}},250)}
+function flush(){if(!saveT)return;clearTimeout(saveT);saveT=null;S.updatedAt=new Date().toISOString();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+addEventListener('pagehide',flush);document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});addEventListener('beforeunload',flush);
+function flashSaved(){const el=$('#saved');if(!el)return;el.textContent=storageOK?'已保存':'無法保存';el.classList.add('on');setTimeout(()=>el.classList.remove('on'),1200)}
+
+const fname=id=>{const f=FIELDS.find(x=>x.id===id)||S.custom.find(x=>x.id===id);return f?f.name:id};
+const allFields=()=>FIELDS.concat(S.custom.map(c=>({id:c.id,name:c.name,hint:'你自己加入的領域',custom:true})));
+const optsOf=q=>typeof q.opts==='function'?q.opts(S.a):q.opts||[];
+
+function answered(q){const v=S.a[q.id];switch(q.type){
+ case'text':return !!txt(v);
+ case'multi':case'single':return !!(sel(v).length||txt(v&&v.other)||txt(v&&v.note));
+ case'rank':return !!(v&&((v.order&&v.order.length)||v.unsure||txt(v.note)));
+ case'spec':return !!(v&&(v.v!=null||v.unsure));
+ case'balance':return !!(v&&(v.unsure||Object.keys(v.vals||{}).length));
+ case'starmap':return Object.values(S.fields).some(f=>f&&(f.lv||f.try||f.exp||txt(f.why)))||S.custom.length>0;
+ case'problembox':return S.problems.length>0;
+ case'routes':return !!(v&&Object.values(v).some(r=>r&&(r.r||txt(r.note))));
+}return false}
+const visible=()=>ALLQ.filter(q=>!q.when||q.when(S.a));
+function display(q){const v=S.a[q.id];if(!answered(q))return'';switch(q.type){
+ case'text':return txt(v);
+ case'multi':case'single':{const p=sel(v).slice();if(txt(v.other))p.push('其他：'+txt(v.other));let s=p.join('、');if(txt(v.note))s+=(s?'；':'')+txt(v.note);return s}
+ case'rank':{let s=(v.order||[]).join(' ＞ ');if(v.unsure)s+=(s?'（':'')+'目前不確定'+(s?'）':'');if(txt(v.note))s+=(s?'；':'')+txt(v.note);return s}
+ case'spec':return specWords(q,v);
+ case'balance':return v.unsure?'目前不確定':BAL.filter(k=>v.vals[k]!=null).map(k=>k+'：'+BALL[v.vals[k]]).join('、')+(txt(v.note)?'；'+txt(v.note):'');
+ case'starmap':return allFields().filter(f=>S.fields[f.id]&&S.fields[f.id].lv>0).map(f=>f.name+'（'+LV[S.fields[f.id].lv]+'）').join('、');
+ case'problembox':return S.problems.map(p=>p.text).join('／');
+ case'routes':return Object.entries(v).filter(([,r])=>r&&r.r).map(([id,r])=>(routeName(id))+'：'+r.r).join('、');
+}return''}
+function specWords(q,v){if(!v)return'';if(v.unsure)return'目前不確定'+(txt(v.note)?'；'+txt(v.note):'');if(v.v==null)return'';const w=v.v<35?'偏向「'+q.left+'」':v.v>65?'偏向「'+q.right+'」':'介於「'+q.left+'」與「'+q.right+'」之間';return w+(v.v<15||v.v>85?'（很明顯）':'')+(txt(v.note)?'；'+txt(v.note):'')}
+
+/* ---------- routes ---------- */
+function textSources(){const out=[];for(const q of ALLQ){const v=S.a[q.id];if(q.type==='text'&&txt(v))out.push({stage:q.st.no,title:q.t,text:txt(v)});else if((q.type==='multi'||q.type==='single'||q.type==='rank')&&v){if(txt(v.note))out.push({stage:q.st.no,title:q.t,text:txt(v.note)});if(txt(v.other))out.push({stage:q.st.no,title:q.t,text:txt(v.other)})}}
+ S.problems.forEach(p=>out.push({stage:'05',title:'問題收集箱',text:p.text}));
+ Object.entries(S.fields).forEach(([id,f])=>{if(f&&txt(f.why))out.push({stage:'04',title:'對「'+fname(id)+'」好奇的原因',text:txt(f.why)})});return out}
+function snip(t,k){const i=t.toLowerCase().indexOf(k.toLowerCase());const s=Math.max(0,i-10),e=Math.min(t.length,i+k.length+12);return(s>0?'…':'')+t.slice(s,e)+(e<t.length?'…':'')}
+function computeRoutes(){
+ const a=S.a,rk=(id,x)=>((a[id]&&a[id].order)||[]).indexOf(x),srcs=textSources(),res=[];
+ const defs=ROUTES.slice();
+ S.custom.forEach(c=>{const f=S.fields[c.id];if(f&&f.lv>=3)defs.push({id:'c_'+c.id,name:'自己的方向：'+c.name,custom:true,why:'這是你自己加進星圖的領域——它不在預設清單裡，這件事本身就是一個線索。',abil:['找到這個領域裡的三個人或三件作品','了解入門需要哪些知識或工具'],care:'自訂領域的資訊比較少，這條路線主要依據你在星圖上的標記。',proj:'花一個下午，找出「'+c.name+'」裡你最想親手試的一件小事，並實際做一次。',ask:'「'+c.name+'」吸引我的，是它的內容，還是它代表的某種生活方式？',f:{[c.id]:1},kw:[c.name]})});
+ for(const r of defs){let sc=0;const ev=[],hit=new Set();const add=(n,st,m)=>{sc+=n;ev.push({stage:st,text:m});hit.add(st)};
+  for(const[fid,w]of Object.entries(r.f||{})){const f=S.fields[fid];if(!f)continue;if(f.lv>=3)add((f.lv-2)*w,'04','你把「'+fname(fid)+'」標為「'+LV[f.lv]+'」');if(f.try)add(.5*w,'04','你標記想親自嘗試「'+fname(fid)+'」')}
+  sel(a.s2_flow).forEach(x=>{if((r.flow||[]).includes(x))add(1,'02','做「'+x+'」時你容易忘記時間')});
+  (r.rank||[]).forEach(x=>{const i=rk('s2_rank',x);if(i===0)add(1.5,'02','你把「'+x+'」排在過程中最喜歡的第一位');else if(i===1)add(1,'02','你把「'+x+'」排在過程中最喜歡的第二位')});
+  sel(a.s3_enjoy).forEach(x=>{if((r.start||[]).includes(x))add(1.5,'03','面對新問題時，你最享受「'+x+'」')});
+  sel(a.s3_start).forEach(x=>{if((r.start||[]).includes(x))add(.5,'03','面對新問題時，你會從「'+x+'」開始')});
+  (r.cares||[]).forEach(x=>{const i=rk('s3_care',x);if(i===0||i===1)add(1,'03','作品裡你最在意的前兩項包含「'+x+'」')});
+  sel(a.s5_scope).forEach(x=>{if((r.scope||[]).includes(x))add(1,'05','你希望改變的層次包含「'+x+'」')});
+  sel(a.s5_whom).forEach(x=>{if((r.whom||[]).includes(x))add(.5,'05','你希望幫助「'+x+'」')});
+  sel(a.s6_place).forEach(x=>{if((r.place||[]).includes(x))add(.7,'06','你想在「'+x+'」工作')});
+  const pv=a.s6_pace;if(r.pace&&pv&&pv.v!=null&&!pv.unsure){if(r.pace==='deep'&&pv.v<35)add(.7,'06','你偏好穩定深入的研究');if(r.pace==='fast'&&pv.v>65)add(.7,'06','你偏好快速變化的專案')}
+  if(r.id==='cross'){const cl=new Set(Object.entries(S.fields).filter(([id,f])=>f&&f.lv>=3&&CLUSTER[id]).map(([id])=>CLUSTER[id]));if(cl.size>=3)add(2.5,'04','你的高度好奇分布在 '+cl.size+' 個不同的區域（'+[...cl].join('、')+'）')}
+  let k=0;for(const s of srcs){if(k>=3)break;const w=(r.kw||[]).find(x=>s.text.toLowerCase().includes(x.toLowerCase()));if(w){add(.6,s.stage,'你在「'+s.title+'」寫到：'+snip(s.text,w));k++}}
+  const cautions=[r.care];
+  for(const fid of Object.keys(r.f||{})){const f=S.fields[fid];if(f&&f.exp==='yes'&&(f.lv||0)<=2&&f.lv>0)cautions.push('你在「'+fname(fid)+'」有經驗，但好奇程度標記為「'+LV[f.lv]+'」。會做，不一定代表想一直做。')}
+  if(hit.size===1&&sc>0)cautions.push('這條路線的線索只來自 STAGE '+[...hit][0]+'，證據還很少。');
+  res.push(Object.assign({},r,{score:Math.round(sc*10)/10,evidence:ev,cautions}))}
+ res.sort((x,y)=>y.score-x.score);
+ let pick=res.filter(r=>r.score>=2).slice(0,5);
+ if(pick.length<3)pick=pick.concat(res.filter(r=>!pick.includes(r)).slice(0,3-pick.length).map(r=>Object.assign(r,{low:true})));
+ return pick}
+const routeName=id=>{const r=ROUTES.find(x=>x.id===id);if(r)return r.name;const c=S.custom.find(x=>'c_'+x.id===id);return c?'自己的方向：'+c.name:id};
+
+/* ---------- report ---------- */
+function buildReport(){
+ const a=S.a,I=[],secs=[];const it=(k,text,src)=>({k,text,src});
+ const unans=q=>it('U','「'+q.p+'」目前沒有回答——不知道，也是一種誠實的狀態。','STAGE '+q.st.no);
+ const said=(q)=>answered(q)?it('S',display(q),'STAGE '+q.st.no+' · '+q.t):null;
+ const vis=visible();const V=id=>vis.find(q=>q.id===id);
+ // 1
+ {const L=[];['s1_think','s1_lost','s1_lost_kind','s1_lack','s1_unsure','s1_wanted','s1_wanted_block','s1_free'].forEach(id=>{const q=V(id);if(q){const s=said(q);if(s)L.push(s)}});
+  const lk=sel(a.s1_lost_kind);
+  if(lk.includes('喜歡的事情太多，不知道怎麼選'))L.push(it('I','你的迷茫可能不是「沒有方向」，而是「方向太多、還在排序」。','來自：迷茫的樣子'));
+  if(lk.includes('感覺到別人的期待'))L.push(it('I','外在期待可能正在影響你的判斷。後面的回答裡，值得分辨哪些是你自己想要的。','來自：迷茫的樣子'));
+  if(lk.includes('不知道學的東西有什麼用'))L.push(it('I','當學習和實際用途連在一起時，你可能比較有動力。','來自：迷茫的樣子'));
+  if(lk.includes('擔心選錯'))L.push(it('I','「選錯」的擔心，可能來自把現在的選擇看得比實際上更不可逆。大部分方向都可以調整。','來自：迷茫的樣子'));
+  if(txt(a.s1_free)&&txt(a.s1_wanted))L.push(it('I','「不考慮期待時最想做的」和「想做卻還沒開始的」可以放在一起看：它們是不是同一件事？如果是，阻擋它的可能不是興趣，而是開始的方法。','來自：STAGE 01 兩題的對照'));
+  if(sel(a.s1_wanted_block).includes('不知道從哪裡開始'))L.push(it('I','你可能需要的不是更多動機，而是一個夠小的第一步。','來自：還沒開始的原因'));
+  ['s1_think','s1_lost','s1_unsure','s1_wanted','s1_free'].forEach(id=>{const q=QBY[id];if(!answered(q))L.push(unans(q))});
+  secs.push({id:'self',title:'目前的自我認知',items:L})}
+ // 2
+ {const L=[];['s2_flow','s2_loop','s2_time','s2_rank','s2_curious','s2_nofame'].forEach(id=>{const s=said(QBY[id]);if(s)L.push(s)});
+  const o=(a.s2_rank&&a.s2_rank.order)||[];const M={'發現問題':'你可能最容易被「問題本身」點燃，而不只是被解法吸引。','想出方法':'構思解法的那一刻，可能是你最大的動力來源。','動手製作':'你可能需要「手上真的有東西在成形」，才會完全投入。','理解背後原理':'弄懂「為什麼」可能是你最滿足的時刻。','看到成果被使用':'成果是否真的被使用，可能是你判斷一件事值不值得的標準。','和別人分享成果':'把成果交到別人手上，可能是讓你覺得完成的關鍵。'};
+  if(o[0])L.push(it('I',M[o[0]],'來自：你把「'+o[0]+'」排在第一位'));
+  if(o.length>=2&&o.indexOf('看到成果被使用')===-1&&o.indexOf('和別人分享成果')===-1)L.push(it('I','你排序的部分都集中在「過程」，沒有選擇成果被看見或使用——內在的樂趣可能比外在的回饋更重要。','來自：過程中最喜歡的部分'));
+  if(txt(a.s2_nofame))L.push(it('I','「沒有外界認可時仍想做的事」通常比得獎過的事更能說明內在動機。值得對照它和你忘記時間的事是否重疊。','來自：沒有外界認可時仍想做的'));
+  ['s2_flow','s2_loop','s2_nofame'].forEach(id=>{if(!answered(QBY[id]))L.push(unans(QBY[id]))});
+  secs.push({id:'flow',title:'最有投入感的事物',items:L})}
+ // 3 curiosity
+ {const L=[],F=allFields(),bars=[];F.forEach(f=>{const x=S.fields[f.id];if(x&&x.lv>0)bars.push({name:f.name,lv:x.lv,try:!!x.try,exp:x.exp})});bars.sort((p,q)=>q.lv-p.lv);
+  const hi=bars.filter(b=>b.lv>=3);if(hi.length)L.push(it('S','你標為「好奇」或「很想深入」的領域：'+hi.map(b=>b.name).join('、'),'STAGE 04 · 好奇心星圖'));
+  const tr=bars.filter(b=>b.try);if(tr.length)L.push(it('S','你想親自嘗試：'+tr.map(b=>b.name).join('、'),'STAGE 04 · 好奇心星圖'));
+  F.forEach(f=>{const x=S.fields[f.id];if(x&&txt(x.why))L.push(it('S','對「'+f.name+'」好奇的原因：'+txt(x.why),'STAGE 04'))});
+  const unknown=bars.filter(b=>b.lv>=3&&(!b.exp||b.exp==='none'));if(unknown.length)L.push(it('I','好奇但還沒有經驗的領域：'+unknown.map(b=>b.name).join('、')+'。這些是「未知」，不是「不擅長」——最適合用小型嘗試去確認。','來自：好奇程度 × 經驗標記'));
+  const skill=bars.filter(b=>b.exp==='yes'&&b.lv<=2);if(skill.length)L.push(it('I','有經驗、但好奇程度標記不高：'+skill.map(b=>b.name).join('、')+'。會做，不一定代表想一直做。','來自：好奇程度 × 經驗標記'));
+  const cl=new Set(hi.map(b=>CLUSTER[FIELDS.find(f=>f.name===b.name)?.id]).filter(Boolean));if(cl.size>=3)L.push(it('I','你的好奇心分布在幾個不同的區域（'+[...cl].join('、')+'），可能更適合能串連多個領域的問題。','來自：星圖分布'));
+  if(txt(a.s4_note))L.push(it('S',txt(a.s4_note),'STAGE 04 · 看著星圖的發現'));
+  const un=F.filter(f=>!S.fields[f.id]||!S.fields[f.id].lv).length;if(un)L.push(it('U','還有 '+un+' 個領域沒有標記。沒標記不代表沒興趣，可能只是還沒想過。','STAGE 04'));
+  secs.push({id:'curio',title:'興趣與好奇心分布',items:L,bars})}
+ // 4 creation
+ {const L=[];['s3_start','s3_enjoy','s3_origin','s3_solo','s3_fail','s3_fail_why'].forEach(id=>{const q=V(id);if(q){const s=said(q);if(s)L.push(s)}});
+  const e=sel(a.s3_enjoy)[0];const M={'先觀察問題':'你可能是「先看清楚，再動手」的人。','畫出可能的機構':'把想法畫在紙上，可能是你主要的思考方式。','研究背後原理':'理解原理可能是你創造的起點，而不只是工具。','找其他領域的解決方法':'你可能喜歡跨界借用解法，在不同領域之間找連結。','直接做一個簡單原型':'你可能是在動手中思考，而不是想清楚才動手。','找人討論':'對話可能能把你的想法推得更遠。'};
+  if(e&&M[e])L.push(it('I',M[e],'來自：你最享受「'+e+'」'));
+  const f=sel(a.s3_fail);if(f.includes('覺得失敗也是有趣的資訊')||f.includes('想立刻找出原因'))L.push(it('I','失敗對你來說，比較像資訊而不是終點。','來自：作品失敗時的反應'));
+  if(f.includes(NOTSTART)||f.includes(QUIT))L.push(it('U','有些作品會被放下。值得留意的是：放下的原因是失去興趣，還是卡在某個缺少的知識或資源？兩者的意義很不一樣。','來自：作品失敗時的反應'));
+  ['s3_origin','s3_solo'].forEach(id=>{const v=a[id];if(v&&v.unsure)L.push(it('U','「'+QBY[id].t+'」目前不確定——可能取決於做的是什麼事。','STAGE 03'))});
+  secs.push({id:'make',title:'創造與解決問題的方式',items:L})}
+ // 5 values
+ {const L=[];['s3_care','s6_keep','s6_pay'].forEach(id=>{const s=said(QBY[id]);if(s)L.push(s)});
+  const c=((a.s3_care&&a.s3_care.order)||[])[0];const M={'創意':'「新」本身對你可能有很高的價值。','功能':'東西要「真的能用」，可能是你的底線。','原理':'你可能重視理解，而不只是結果。','實際影響':'你可能用「它改變了什麼」來衡量一件作品。','外觀與感受':'使用者的感受與美感，可能是你在意的核心。','過程本身的樂趣':'你可能更在乎做的過程是否有趣，而不是外界的評價。'};
+  if(c)L.push(it('I',M[c],'來自：你把「'+c+'」排在最在意的第一位'));
+  const k=sel(a.s6_keep),fr=a.s6_freedom;if(k.includes('自由')&&fr&&fr.v>65&&!fr.unsure)L.push(it('I','「自由」在兩個地方都出現了（不想犧牲的條件、時間安排），它可能是你很核心的需求。','來自：STAGE 06 兩題的對照'));
+  if(k.includes('做自己有興趣的事')&&sel(a.s6_pay).includes('一段時間較低的收入'))L.push(it('I','你願意用一段時間的收入換取做有興趣的事——興趣在你的優先順序裡可能很前面。','來自：STAGE 06 兩題的對照'));
+  if(sel(a.s6_pay).includes(UNS)||sel(a.s6_keep).includes(UNS))L.push(it('U','願意付出什麼、不想犧牲什麼，目前還不確定。這通常要在真正面對選擇時才會清楚。','STAGE 06'));
+  secs.push({id:'values',title:'重視的價值',items:L})}
+ // 6 environment
+ {const L=[];['s6_social','s6_freedom','s6_pace','s6_place','s6_balance'].forEach(id=>{const s=said(QBY[id]);if(s)L.push(s)});
+  const x=a.s6_social,y=a.s3_solo;if(x&&y&&x.v!=null&&y.v!=null&&!x.unsure&&!y.unsure){const sx=x.v<50,sy=y.v<50;L.push(sx===sy?it('I','工作環境與做作品兩題都偏向「'+(sx?'獨立':'合作')+'」，這個傾向可能比較穩定。','來自：STAGE 03 與 STAGE 06 的對照'):it('I','你在做作品時偏向「'+(sy?'自己完成':'與人合作')+'」，在工作環境上卻偏向「'+(sx?'安靜獨立':'熱鬧合作')+'」。你可能需要的是能切換兩種模式的環境。','來自：STAGE 03 與 STAGE 06 的對照'))}
+  ['s6_social','s6_freedom','s6_pace','s6_balance'].forEach(id=>{const v=a[id];if(v&&v.unsure)L.push(it('U','「'+QBY[id].t+'」目前不確定。','STAGE 06'))});
+  if(sel(a.s6_place).includes(UNS))L.push(it('U','想在什麼地方工作，目前還不確定。','STAGE 06'));
+  secs.push({id:'env',title:'理想的生活與工作環境',items:L,balance:a.s6_balance&&!a.s6_balance.unsure?a.s6_balance.vals:null})}
+ // 7 problems
+ {const L=[];['s5_world','s5_whom','s5_scope','s5_infinite'].forEach(id=>{const s=said(QBY[id]);if(s)L.push(s)});
+  S.problems.forEach(p=>L.push(it('S','【'+p.kind+'】'+p.text+(txt(p.who)?'（影響：'+txt(p.who)+'）':''),'STAGE 05 · 問題收集箱')));
+  const kinds={};S.problems.forEach(p=>kinds[p.kind]=(kinds[p.kind]||0)+1);const top=Object.entries(kinds).sort((p,q)=>q[1]-p[1])[0];
+  if(top&&S.problems.length>=2){const M={'生活中的不方便':'你收集的問題多半來自日常的摩擦——你可能習慣從身邊找題目。','值得研究的現象':'你收集的多半是「現象」而不是「不方便」——這比較接近研究型的好奇。','社會或世界的處境':'你收集的多半是關於群體與世界的處境——影響的範圍對你可能很重要。','其他':'你的問題不容易被分類，這本身也是一種特徵。'};L.push(it('I',M[top[0]]||'','來自：問題收集箱中 '+top[1]+' 個「'+top[0]+'」'))}
+  const sc=sel(a.s5_scope);if(sc.includes('人類理解世界的方式'))L.push(it('I','你希望改變的不只是東西，也包括人們理解世界的方式——這比較接近研究或創作，而不只是產品。','來自：希望改變的層次'));
+  ['s5_world','s5_infinite'].forEach(id=>{if(!answered(QBY[id]))L.push(unans(QBY[id]))});
+  if(sc.includes(UNS)||sel(a.s5_whom).includes('還沒想過這件事'))L.push(it('U','想幫助誰、改變什麼層次，目前還不確定。','STAGE 05'));
+  secs.push({id:'problems',title:'在意的問題與希望造成的影響',items:L})}
+ // 8 routes
+ const routes=computeRoutes(),rx=a.s7_routes||{};
+ secs.push({id:'routes',title:'目前可能的探索方向',routes,items:[it('U','這些路線是根據你的回答整理出的「可以試探的方向」，不是適性判定。任何一條都可以在嘗試後被刪掉。','STAGE 07')].concat(txt(a.s7_missing)?[it('S',txt(a.s7_missing),'STAGE 07 · 被漏掉的方向')]:[])});
+ // 9 uncertain
+ {const L=[];secs.forEach(s=>s.items.forEach(x=>{if(x.k==='U'&&s.id!=='routes')L.push(it('U',x.text,s.title))}));
+  routes.forEach(r=>{const v=rx[r.id];if(v&&v.r==='還不確定')L.push(it('U','對「'+r.name+'」的感覺還不確定。','STAGE 07'))});
+  const skipped=vis.filter(q=>!answered(q)&&q.type!=='routes');
+  if(!L.length)L.push(it('U','你幾乎回答了每一題。但答案寫下來之後仍然可以改變——今天的回答只是今天的位置。','整體'));
+  secs.push({id:'unknown',title:'尚未確定的部分',items:L,skippedCount:skipped.length})}
+ // 10 actions
+ {const L=[];if(txt(a.s8_first))L.push(it('S',txt(a.s8_first),'你自己寫下的第一個行動（STAGE 08）'));else if(txt(a.s1_wanted))L.push(it('I','把「'+txt(a.s1_wanted).slice(0,40)+'」拆成一個 30 分鐘內能完成的第一步，這個星期做一次。','來自：想做卻還沒開始的事'));
+  const pr={'有共鳴':0,'想多了解':1};const best=routes.slice().sort((p,q)=>((pr[(rx[p.id]||{}).r]??2)-(pr[(rx[q.id]||{}).r]??2))||q.score-p.score).find(r=>(rx[r.id]||{}).r!=='不太像我');
+  if(best)L.push(it('I',best.proj,'來自路線：'+best.name+((rx[best.id]||{}).r?'（你標記「'+rx[best.id].r+'」）':'')));
+  const unk=allFields().find(f=>{const x=S.fields[f.id];return x&&x.lv>=3&&(!x.exp||x.exp==='none')&&!(best&&best.f&&best.f[f.id])});
+  if(unk)L.push(it('I','找一個「'+unk.name+'」的入門活動、作品或人，實際試一次——這是你好奇但還沒有經驗的領域。','來自：好奇心星圖'));
+  else if(S.problems[0])L.push(it('I','拿問題收集箱裡的「'+S.problems[0].text.slice(0,30)+'」去問一位受它影響的人：他怎麼看這個問題？','來自：問題收集箱'));
+  else L.push(it('I','選一條和你過去經驗最不同的路線，做它的小型專案——用來確認，而不是用來決定。','來自：STAGE 07'));
+  secs.push({id:'actions',title:'最值得嘗試的三個小型行動',items:L.slice(0,3)})}
+ // 11 letter
+ secs.push({id:'letter',title:'寫給未來自己的信',items:['s8_explore','s8_remember'].map(id=>said(QBY[id])).filter(Boolean),letter:txt(a.s8_letter)});
+ return{sections:secs,routes,reactions:rx}}
+
+/* ---------- exports ---------- */
+const fmtDate=iso=>{if(!iso)return'尚未完成';const d=new Date(iso);return d.getFullYear()+' 年 '+(d.getMonth()+1)+' 月 '+d.getDate()+' 日'};
+const K={S:'你說的',I:'可能的傾向',U:'尚未確定'};
+function toJSON(){const R=buildReport(),vis=visible();
+ return JSON.stringify({app:'FIND YOUR NORTH',brand:'STARNING',version:1,completedAt:S.completedAt,completedDate:fmtDate(S.completedAt),startedAt:S.startedAt,exportedAt:new Date().toISOString(),
+  note:'所有資料僅保存在使用者自己的瀏覽器中，由使用者主動匯出。此報告不是心理診斷或能力評估。',
+  stages:STAGES.map(st=>{const qs=st.qs.filter(q=>vis.includes(q));return{id:st.id,stage:st.no,title:st.title,
+   summary:{answered:qs.filter(answered).length,total:qs.length,highlights:qs.filter(answered).map(q=>q.t+'：'+display(q))},
+   questions:qs.map(q=>({id:q.id,type:q.type,question:q.p,answered:answered(q),answerText:display(q),raw:rawOf(q),options:q.opts?optsOf(q):q.items||undefined,
+    selected:(q.type==='multi'||q.type==='single')?sel(S.a[q.id]):undefined,freeText:freeOf(q)}))}}),
+  curiosityMap:allFields().map(f=>({id:f.id,field:f.name,custom:!!f.custom,curiosity:LV[(S.fields[f.id]||{}).lv||0],wantToTry:!!(S.fields[f.id]||{}).try,experience:EXP[(S.fields[f.id]||{}).exp]||'未標記',reason:txt((S.fields[f.id]||{}).why)})),
+  problemBox:S.problems,
+  possibleDirections:R.routes.map(r=>({id:r.id,name:r.name,whyItMightAttract:r.why,relatedAnswers:r.evidence,abilitiesToExplore:r.abil,cautions:r.cautions,smallProject:r.proj,questionToAsk:r.ask,evidenceWeight:r.score,lowEvidence:!!r.low,yourReaction:(R.reactions[r.id]||{}).r||null,yourNote:txt((R.reactions[r.id]||{}).note)})),
+  report:R.sections.map(s=>({section:s.title,items:s.items.map(x=>({kind:K[x.k],text:x.text,source:x.src}))})),
+  uncertain:R.sections.find(s=>s.id==='unknown').items.map(x=>x.text),
+  unansweredQuestions:vis.filter(q=>!answered(q)&&q.type!=='routes').map(q=>q.p)},null,2)}
+function rawOf(q){if(q.type==='starmap')return{fields:S.fields,custom:S.custom};if(q.type==='problembox')return S.problems;return S.a[q.id]??null}
+function freeOf(q){const v=S.a[q.id];if(q.type==='text')return txt(v)||null;if(v&&typeof v==='object'){const o={};if(txt(v.other))o.other=txt(v.other);if(txt(v.note))o.note=txt(v.note);return Object.keys(o).length?o:null}return null}
+function toMD(only){const R=buildReport();const L=['# MY NORTH — PERSONAL DISCOVERY REPORT','','**FIND YOUR NORTH** · STARNING','','完成日期：'+fmtDate(S.completedAt),'','> 標記說明：【你說的】＝你明確寫下的內容；【可能的傾向】＝根據回答推測，可能不準；【尚未確定】＝目前還無法判斷。這不是心理診斷，也不是能力評估。',''];
+ R.sections.forEach((s,i)=>{if(only&&!only.includes(s.id))return;L.push('## '+(i+1)+'. '+s.title,'');
+  if(s.bars&&s.bars.length){s.bars.forEach(b=>L.push('- '+b.name+'：'+LV[b.lv]+(b.try?'・想親自嘗試':'')+(b.exp?'・經驗：'+EXP[b.exp]:'')));L.push('')}
+  if(s.routes){s.routes.forEach(r=>{const x=R.reactions[r.id]||{};L.push('### '+r.name+(r.low?'（證據較少，列為對照）':''),'',r.why,'','**與你回答的關聯**','');if(r.evidence.length)r.evidence.forEach(e=>L.push('- STAGE '+e.stage+'：'+e.text));else L.push('- 目前沒有直接相關的回答');L.push('','**需要探索的能力**：'+r.abil.join('、'),'','**需要注意**','');r.cautions.forEach(c=>L.push('- '+c));L.push('','**可以嘗試的小型專案**：'+r.proj,'','**幫助判斷的問題**：'+r.ask,'');if(x.r||txt(x.note))L.push('**你的感覺**：'+(x.r||'')+(txt(x.note)?'——'+txt(x.note):''),'')})}
+  s.items.forEach(x=>L.push('- 【'+K[x.k]+'】'+x.text+(x.src?'  _('+x.src+')_':'')));
+  if(s.letter)L.push('','> '+s.letter.replace(/\n/g,'\n> '));L.push('')});
+ if(!only){L.push('---','','## 附錄：所有原始回答','');STAGES.forEach(st=>{L.push('### STAGE '+st.no+' — '+st.title,'');st.qs.filter(q=>visible().includes(q)).forEach(q=>L.push('**'+q.p+'**','',answered(q)?display(q):'（未回答）',''))})}
+ return L.join('\n')}
+
+/* ---------- downloads / clipboard ---------- */
+let DL=null;try{if(window.claude&&window.claude.use)window.claude.use('downloads').then(d=>{DL=d}).catch(()=>{})}catch(e){}
+async function saveFile(name,data,mime){
+ if(DL){try{await DL.save({filename:name,data});toast('已送出下載');return}catch(e){toast('下載未完成，已改為顯示內容');showText(name,data);return}}
+ try{const url=URL.createObjectURL(new Blob([data],{type:mime}));const A=document.createElement('a');A.href=url;A.download=name;document.body.appendChild(A);A.click();A.remove();setTimeout(()=>URL.revokeObjectURL(url),5000)}catch(e){}
+ showText(name,data,'如果檔案沒有自動下載，可以複製下面的內容，貼到文字檔並存成 '+name+'。')}
+async function copy(t){try{await navigator.clipboard.writeText(t);toast('已複製到剪貼簿');return true}catch(e){const ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}ta.remove();if(ok){toast('已複製到剪貼簿');return true}showText('探索資料',t,'無法自動複製，請長按或全選下面的內容後複製。');return false}}
+let toastT;function toast(m){let el=$('#toast');if(!el){el=document.createElement('div');el.id='toast';el.className='toast';el.setAttribute('role','status');document.body.appendChild(el)}el.textContent=m;el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>el.hidden=true,2400)}
+function dialog(html){closeDlg();const d=document.createElement('div');d.className='dlg';d.id='dlg';d.innerHTML='<div class="box" role="dialog" aria-modal="true">'+html+'</div>';document.body.appendChild(d);const f=d.querySelector('button,textarea,input');if(f)f.focus()}
+function closeDlg(){const d=$('#dlg');if(d)d.remove()}
+let shownText='';function showText(name,data,msg){shownText=data;dialog('<h3>'+esc(name)+'</h3><p class="mute">'+esc(msg||'')+'</p><textarea readonly id="dlgtext">'+esc(data)+'</textarea><div class="acts" style="margin-top:12px;justify-content:flex-end"><button class="btn" data-act="dlg-copy">'+IC.copy+'複製</button><button class="btn pri" data-act="dlg-close">關閉</button></div>')}
+
+/* ---------- views ---------- */
+const app=$('#app');
+function compassSVG(){let t='';for(let i=0;i<72;i++){const ang=i*5,L=i%18===0?16:i%2===0?8:4;t+='<line x1="200" y1="40" x2="200" y2="'+(40+L)+'" transform="rotate('+ang+' 200 200)" stroke="'+(i%18===0?'#e7ecf3':'#5d6a82')+'" stroke-width="'+(i%18===0?2:1)+'"/>'}
+ return'<svg class="compass" viewBox="0 0 400 400" aria-hidden="true"><defs><radialGradient id="cg" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="#1b3561"/><stop offset="1" stop-color="#070d1d"/></radialGradient><filter id="gl"><feGaussianBlur stdDeviation="3"/></filter></defs>'
+ +'<ellipse cx="200" cy="200" rx="196" ry="74" fill="none" stroke="#a3d3f2" stroke-opacity=".18" transform="rotate(-24 200 200)"/><ellipse cx="200" cy="200" rx="190" ry="120" fill="none" stroke="#a3d3f2" stroke-opacity=".1" transform="rotate(32 200 200)"/>'
+ +'<circle cx="200" cy="200" r="170" fill="url(#cg)" stroke="#a3d3f2" stroke-opacity=".35"/><circle cx="200" cy="200" r="150" fill="none" stroke="#a3d3f2" stroke-opacity=".15"/>'+t
+ +'<g font-family="Noto Serif TC,serif" font-size="18" fill="#93a0b6" text-anchor="middle"><text x="200" y="84" fill="#e5bf7a" font-size="22">N</text><text x="200" y="330">S</text><text x="326" y="206">E</text><text x="74" y="206">W</text></g>'
+ +'<g stroke="#5d6a82" stroke-width="1" opacity=".6"><path d="M200 110 L214 200 L200 290 L186 200Z" fill="none"/><path d="M110 200 L200 186 L290 200 L200 214Z" fill="none"/></g>'
+ +'<g class="needle"><path d="M200 92 L212 200 L188 200Z" fill="#e5bf7a"/><path d="M200 92 L212 200 L188 200Z" fill="#e5bf7a" filter="url(#gl)" opacity=".6"/><path d="M200 308 L212 200 L188 200Z" fill="#c8d3e3" opacity=".55"/><circle cx="200" cy="200" r="7" fill="#050915" stroke="#e5bf7a" stroke-width="2"/></g>'
+ +'<circle cx="345" cy="82" r="2.5" fill="#a3d3f2"/><circle cx="60" cy="300" r="2" fill="#a3d3f2" opacity=".7"/><circle cx="330" cy="330" r="1.6" fill="#e7ecf3"/></svg>'}
+
+function topBar(){const vis=visible();const cur=QBY[S.cur];const sti=cur?STAGES.indexOf(cur.st):-1;
+ const segs=STAGES.map((st,i)=>{const qs=st.qs.filter(q=>vis.includes(q));const n=qs.filter(answered).length;return'<i class="'+(i===sti?'cur':'')+'" title="STAGE '+st.no+'"><b style="width:'+(qs.length?Math.round(n/qs.length*100):0)+'%"></b></i>'}).join('');
+ let where='';if(cur&&S.view==='q'){const qs=cur.st.qs.filter(q=>vis.includes(q));where='<div class="where"><b>STAGE '+cur.st.no+'</b><span>'+esc(cur.st.title)+'</span>'+(S.intro?'':'<span>· 第 '+(qs.indexOf(cur)+1)+' / '+qs.length+' 題</span>')+'</div>'}
+ return'<div class="top noprint"><div class="wrap"><div class="row"><button class="brand" data-act="home" aria-label="回到首頁">'+IC.compass.replace('<svg','<svg width="22" height="22" style="color:var(--gold)"')+'<span><b>FIND YOUR NORTH</b><br><small>STARNING</small></span></button><span class="saved" id="saved">'+(storageOK?'自動保存中':'')+'</span><button class="ib" data-act="menu" aria-label="開啟目錄">'+IC.menu+'</button></div>'+(S.view==='home'?'':'<div class="prog" aria-hidden="true">'+segs+'</div>')+where+'</div></div>'}
+
+function render(){
+ if(S.view==='q'&&!QBY[S.cur])S.view='home';
+ document.body.classList.toggle('printmode',S.view==='print');
+ let h=topBar();
+ if(S.view==='home')h+=homeView();else if(S.view==='q')h+=S.intro?stageIntro():qView();else if(S.view==='end')h+=endView();else h+=reportView();
+ app.innerHTML=h;
+ if(S.view==='q'&&!S.intro&&QBY[S.cur].type==='starmap')mountMap();
+ const hd=app.querySelector('[data-focus]');if(hd)hd.focus({preventScroll:true});
+}
+function homeView(){const any=Object.keys(S.a).length||S.problems.length||Object.keys(S.fields).length;
+ return'<main class="wrap hero"><div>'+compassSVG()+'</div><h1>FIND YOUR NORTH</h1><p class="sub">找到自己的方向，而不是成為別人期待的樣子。</p>'
+ +'<p style="text-align:center;max-width:32em;margin:0 auto">這是一段分成八個階段的探索。它不會告訴你你是哪一種人，也不會替你決定未來——只會陪你慢慢看清楚，此刻的你在意什麼、被什麼吸引、想往哪裡試試看。</p>'
+ +'<ul class="princ"><li>沒有標準答案</li><li>可以不知道</li><li>可以同時喜歡很多事</li><li>可以改變想法</li><li>不必現在決定一生</li><li>興趣不一定要變成工作</li></ul>'
+ +'<div class="acts">'+(any?'<button class="btn pri" data-act="resume">繼續上次的探索 '+IC.right+'</button><button class="btn" data-act="start">從第一階段看起</button>':'<button class="btn pri" data-act="start">開始探索 '+IC.right+'</button>')+(S.completedAt?'<button class="btn gold" data-act="report">查看我的探索報告</button>':'')+'</div>'
+ +'<div class="card privacy"><p><b>你的回答只保存在這台裝置的瀏覽器裡。</b>網站不會上傳、不會公開，也不會要求你的真實姓名、電話、地址或學校。所有進度會自動保存，隨時可以停下，下次打開會從原處繼續。</p><p style="margin-top:8px">完成後，可以自己決定要不要匯出或分享。任何時候都可以在右上角目錄裡<b>刪除本機保存的資料</b>。</p><p style="margin-top:8px">這不是心理測驗、不是職業測驗，也不會為你評分。</p></div>'
+ +'<p class="mute" style="text-align:center;font-size:14px">大約需要 30 到 50 分鐘，可以分好幾次完成。</p></main>'}
+function stageIcon(no){const n=parseInt(no,10);let pts='';for(let i=0;i<n;i++){const a=(i/n)*Math.PI*2-Math.PI/2;pts+='<circle cx="'+(60+Math.cos(a)*40).toFixed(1)+'" cy="'+(60+Math.sin(a)*40).toFixed(1)+'" r="3" fill="'+(i===n-1?'#e5bf7a':'#a3d3f2')+'"/>'}return'<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="40" fill="none" stroke="#a3d3f2" stroke-opacity=".25"/><circle cx="60" cy="60" r="54" fill="none" stroke="#a3d3f2" stroke-opacity=".1" stroke-dasharray="2 6"/>'+pts+'</svg>'}
+function stageIntro(){const st=QBY[S.cur].st;return'<main class="wrap q"><div class="stagehead"><div class="no">STAGE '+st.no+' / 08</div><h2 tabindex="-1" data-focus>'+esc(st.title)+'</h2><p>'+esc(st.lead)+'</p>'+stageIcon(st.no)+'</div></main>'+navBar(true)}
+function navBar(intro){const vis=visible(),i=vis.indexOf(QBY[S.cur]);const last=i===vis.length-1;
+ return'<nav class="nav noprint"><div class="wrap"><button class="btn ghost" data-act="back" aria-label="返回上一題">'+IC.left+'<span>返回</span></button><span class="sp"></span>'+(intro?'<button class="btn pri" data-act="enter">開始這一段 '+IC.right+'</button>':'<button class="btn ghost" data-act="skip">先跳過</button><button class="btn pri" data-act="next">'+(last?'完成':'下一步')+' '+IC.right+'</button>')+'</div></nav>'}
+function qView(){const q=QBY[S.cur];return'<main class="wrap q" id="qv"><h2 tabindex="-1" data-focus>'+esc(q.p)+'</h2>'+(q.h?'<p class="help">'+esc(q.h)+'</p>':'')+'<div id="body">'+body(q)+'</div></main>'+navBar(false)}
+function chipBtn(q,o,on,act){return'<button class="chip'+(o===UNS||o==='還沒想過這件事'||o==='說不太上來'?' unsure':'')+'" aria-pressed="'+on+'" data-act="'+(act||'chip')+'" data-q="'+q.id+'" data-v="'+esc(o)+'">'+esc(o)+'</button>'}
+function body(q){const v=S.a[q.id]||{};switch(q.type){
+ case'text':return'<textarea data-bind="t:'+q.id+'"'+(q.big?' class="big"':'')+' placeholder="'+esc(q.ph||'寫下來就好')+'" aria-label="'+esc(q.p)+'">'+esc(typeof S.a[q.id]==='string'?S.a[q.id]:'')+'</textarea>';
+ case'multi':case'single':{const s=sel(v);return'<div class="chips" role="group" aria-label="選項">'+optsOf(q).map(o=>chipBtn(q,o,s.includes(o),q.type==='single'?'one':'chip')).join('')+'</div>'+(q.other?'<label class="lbl" for="o_'+q.id+'">其他（自己寫）</label><input type="text" id="o_'+q.id+'" data-bind="o:'+q.id+'" value="'+esc(v.other||'')+'">':'')+(q.note?'<label class="lbl" for="n_'+q.id+'">'+esc(q.note)+'</label><textarea id="n_'+q.id+'" style="min-height:96px" data-bind="n:'+q.id+'">'+esc(v.note||'')+'</textarea>':'')}
+ case'rank':{const o=v.order||[];const rest=q.items.filter(x=>!o.includes(x));return'<div class="rank">'+(o.length?'<ol>'+o.map((x,i)=>'<li><span class="n">'+(i+1)+'</span><span>'+esc(x)+'</span><button data-act="rk-up" data-q="'+q.id+'" data-i="'+i+'" aria-label="往上移" '+(i===0?'disabled':'')+'>'+IC.up+'</button><button data-act="rk-down" data-q="'+q.id+'" data-i="'+i+'" aria-label="往下移" '+(i===o.length-1?'disabled':'')+'>'+IC.down+'</button><button data-act="rk-del" data-q="'+q.id+'" data-i="'+i+'" aria-label="移除">'+IC.x+'</button></li>').join('')+'</ol>':'<div class="empty">點選下面的項目，依喜歡的程度排進來</div>')
+  +(rest.length?'<span class="lbl">還沒排入的</span><div class="chips">'+rest.map(x=>'<button class="chip" data-act="rk-add" data-q="'+q.id+'" data-v="'+esc(x)+'">'+esc(x)+'</button>').join('')+'</div>':'')
+  +'<div class="chips"><button class="chip unsure" aria-pressed="'+!!v.unsure+'" data-act="unsure" data-q="'+q.id+'">目前不確定</button></div>'+(q.note?'<label class="lbl" for="n_'+q.id+'">'+esc(q.note)+'</label><input type="text" id="n_'+q.id+'" data-bind="n:'+q.id+'" value="'+esc(v.note||'')+'">':'')+'</div>'}
+ case'spec':{const un=v.v==null||v.unsure;return'<div class="spec'+(un?' unset':'')+'" id="sp_'+q.id+'"><div class="ends"><span>'+esc(q.left)+'</span><span>'+esc(q.right)+'</span></div><input type="range" min="0" max="100" step="1" value="'+(v.v??50)+'" data-bind="r:'+q.id+'" aria-label="'+esc(q.left)+' 到 '+esc(q.right)+'"><div class="val" id="sv_'+q.id+'">'+(v.unsure?'目前不確定':v.v==null?'拖動來標記你的位置':esc(specWords(q,{v:v.v})))+'</div></div><div class="chips" style="justify-content:center;margin-top:8px"><button class="chip unsure" aria-pressed="'+!!v.unsure+'" data-act="unsure" data-q="'+q.id+'">目前不確定</button><button class="chip unsure" aria-pressed="false" data-act="spec-clear" data-q="'+q.id+'">清除</button></div><label class="lbl" for="n_'+q.id+'">想補充的話（例如：要看做的是什麼事）</label><input type="text" id="n_'+q.id+'" data-bind="n:'+q.id+'" value="'+esc(v.note||'')+'">'}
+ case'balance':{const vals=v.vals||{};return'<div class="bal'+(v.unsure?' unset':'')+'">'+BAL.map((k,i)=>'<div class="r'+(vals[k]==null?' unset':'')+'"><span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:'+BALC[i]+';margin-right:6px"></i>'+k+'</span><input type="range" min="0" max="4" step="1" value="'+(vals[k]??2)+'" data-bind="b:'+q.id+':'+k+'" aria-label="'+k+'"><output id="bo_'+i+'">'+(vals[k]==null?'—':BALL[vals[k]])+'</output></div>').join('')+'<div class="stack" id="bstack">'+stackBar(vals)+'</div><div class="legend">'+BAL.map((k,i)=>'<span><i style="background:'+BALC[i]+'"></i>'+k+'</span>').join('')+'</div></div><div class="chips" style="margin-top:14px"><button class="chip unsure" aria-pressed="'+!!v.unsure+'" data-act="unsure" data-q="'+q.id+'">目前不確定</button></div><label class="lbl" for="n_'+q.id+'">想補充的話</label><input type="text" id="n_'+q.id+'" data-bind="n:'+q.id+'" value="'+esc(v.note||'')+'">'}
+ case'starmap':return'<div class="map" id="map"><svg id="mapsvg" role="group" aria-label="好奇心星圖"></svg></div><div class="maplegend"><span>● 星星越亮＝越好奇</span><span style="color:var(--gold)">◯ 金色光環＝想親自嘗試</span><span>— 連線＝「好奇」以上的領域</span></div><div class="panel card" id="panel">'+panel()+'</div>';
+ case'problembox':return probBox();
+ case'routes':return routesView();
+}return''}
+function stackBar(vals){const t=BAL.reduce((s,k)=>s+((vals[k]??-1)+1),0);if(!t)return'';return BAL.map((k,i)=>vals[k]==null?'':'<i style="width:'+((vals[k]+1)/t*100).toFixed(1)+'%;background:'+BALC[i]+'"></i>').join('')}
+
+/* star map */
+function panel(){const id=S.sel;const F=allFields();if(!id||!F.find(f=>f.id===id))return'<p class="mute" style="margin:0">點一顆星星開始。下面也可以直接選擇領域：</p><div class="chips" style="margin-top:10px">'+F.map(f=>'<button class="chip" aria-pressed="'+!!(S.fields[f.id]&&S.fields[f.id].lv>0)+'" data-act="star" data-f="'+f.id+'">'+esc(f.name)+'</button>').join('')+'</div>'+addField();
+ const f=F.find(x=>x.id===id),x=S.fields[id]||{};
+ return'<h3>'+esc(f.name)+'</h3><p class="hint">'+esc(f.hint)+'</p><span class="lbl">好奇程度（不是能力）</span><div class="seg">'+[1,2,3,4].map(n=>'<button class="chip" aria-pressed="'+(x.lv===n)+'" data-act="lv" data-f="'+id+'" data-n="'+n+'">'+LV[n]+'</button>').join('')+'</div>'
+ +'<span class="lbl">想親自嘗試嗎？</span><div class="seg"><button class="chip" aria-pressed="'+(x.try===true)+'" data-act="try" data-f="'+id+'" data-n="1">想試試看</button><button class="chip" aria-pressed="'+(x.try===false)+'" data-act="try" data-f="'+id+'" data-n="0">目前沒有</button></div>'
+ +'<span class="lbl">目前有相關經驗嗎？</span><div class="seg">'+Object.entries(EXP).map(([k,l])=>'<button class="chip" aria-pressed="'+(x.exp===k)+'" data-act="exp" data-f="'+id+'" data-n="'+k+'">'+l+'</button>').join('')+'</div>'
+ +'<label class="lbl" for="why">好奇的原因（可不填）</label><textarea id="why" style="min-height:90px" data-bind="w:'+id+'">'+esc(x.why||'')+'</textarea>'
+ +'<div class="acts" style="justify-content:space-between;margin-top:12px">'+(f.custom?'<button class="btn danger" data-act="delfield" data-f="'+id+'">'+IC.trash+'移除這個領域</button>':'<span></span>')+'<button class="btn" data-act="star" data-f="">看全部領域</button></div>'}
+function addField(){return'<div class="addrow"><input type="text" id="newfield" placeholder="加入清單裡沒有的領域，例如：天文、音樂、教育" aria-label="新增領域"><button class="btn" data-act="addfield">'+IC.plus+'加入</button></div>'}
+let mapRO=null,mapW=0;
+function mountMap(){const box=$('#map');if(!box)return;if(mapRO)mapRO.disconnect();mapW=0;mapRO=new ResizeObserver(()=>{if(box.clientWidth!==mapW){mapW=box.clientWidth;drawMap()}});mapRO.observe(box)}
+function hash(s){let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return((h>>>0)%1000)/1000}
+function drawMap(){const svg=$('#mapsvg');if(!svg)return;const W=svg.parentNode.clientWidth||600,F=allFields();const cols=W>680?6:W>460?4:3,ch=W>460?104:96,rows=Math.ceil(F.length/cols),H=rows*ch+16;
+ svg.setAttribute('viewBox','0 0 '+W+' '+H);svg.style.height=H+'px';const cw=W/cols;
+ const pos=F.map((f,i)=>{const c=i%cols,r=Math.floor(i/cols);return{f,x:(c+.5)*cw+(hash(f.id)-.5)*cw*.32,y:(r+.42)*ch+8+(hash(f.id+'y')-.5)*22}});
+ let bg='';for(let i=0;i<40;i++){bg+='<circle cx="'+(hash('a'+i)*W).toFixed(1)+'" cy="'+(hash('b'+i)*H).toFixed(1)+'" r="'+(hash('c'+i)*.9+.3).toFixed(2)+'" fill="#c8d3e3" opacity="'+(hash('d'+i)*.4+.1).toFixed(2)+'"/>'}
+ const on=pos.filter(p=>(S.fields[p.f.id]||{}).lv>=3);let lines='';for(let i=1;i<on.length;i++)lines+='<line x1="'+on[i-1].x.toFixed(1)+'" y1="'+on[i-1].y.toFixed(1)+'" x2="'+on[i].x.toFixed(1)+'" y2="'+on[i].y.toFixed(1)+'" stroke="#a3d3f2" stroke-opacity=".45" stroke-width="1" stroke-dasharray="3 4"/>';
+ const stars=pos.map(p=>{const x=S.fields[p.f.id]||{},lv=x.lv||0,r=3+lv*2.3,isSel=S.sel===p.f.id;const col=lv>=3?'#a3d3f2':lv>0?'#c8d3e3':'#5d6a82';
+  return'<g class="st'+(isSel?' on':'')+'" tabindex="0" role="button" data-act="star" data-f="'+p.f.id+'" aria-label="'+esc(p.f.name)+'，'+LV[lv]+'" transform="translate('+p.x.toFixed(1)+' '+p.y.toFixed(1)+')"><circle class="hit" r="26" fill="transparent"/>'+(lv>=3?'<circle r="'+(r*2.6).toFixed(1)+'" fill="#a3d3f2" opacity=".12"/>':'')+(x.try?'<circle r="'+(r+6).toFixed(1)+'" fill="none" stroke="#e5bf7a" stroke-width="1.4"/>':'')+(isSel?'<circle r="'+(r+11).toFixed(1)+'" fill="none" stroke="#e7ecf3" stroke-opacity=".6" stroke-dasharray="2 3"/>':'')+'<circle r="'+r.toFixed(1)+'" fill="'+col+'"/><text y="'+(r+20).toFixed(1)+'">'+esc(p.f.name)+'</text></g>'}).join('');
+ svg.innerHTML=bg+lines+stars}
+function refreshMap(){drawMap();const p=$('#panel');if(p)p.innerHTML=panel()}
+
+/* problem box */
+const KINDS=['生活中的不方便','值得研究的現象','社會或世界的處境','其他'];
+let pkind=KINDS[0];
+function probBox(){return'<div class="card"><label class="lbl" for="ptext" style="margin-top:0">記下一個問題</label><textarea id="ptext" style="min-height:96px" placeholder="例如：下雨天收傘後，雨水總是滴得到處都是"></textarea><span class="lbl">它比較像是</span><div class="chips">'+KINDS.map(k=>'<button class="chip" aria-pressed="'+(pkind===k)+'" data-act="pkind" data-v="'+k+'">'+k+'</button>').join('')+'</div><label class="lbl" for="pwho">它影響誰？（可不填）</label><input type="text" id="pwho"><div class="acts" style="justify-content:flex-end;margin-top:12px"><button class="btn gold" data-act="addprob">'+IC.plus+'放進收集箱</button></div></div>'
+ +(S.problems.length?'<ul class="problist">'+S.problems.map(p=>'<li><div>'+esc(p.text)+'<small>'+esc(p.kind)+(txt(p.who)?' · 影響：'+esc(p.who):'')+'</small></div><button class="ib" data-act="delprob" data-id="'+p.id+'" aria-label="刪除這個問題">'+IC.trash+'</button></li>').join('')+'</ul>':'<p class="mute" style="text-align:center;margin-top:18px">收集箱還是空的。放進第一個問題吧——小問題也很好。</p>')}
+
+/* routes */
+const REACT=['有共鳴','想多了解','不太像我','還不確定'];
+function routeCard(r,editable){const x=(S.a.s7_routes||{})[r.id]||{};
+ return'<article class="route"><h3>'+esc(r.name)+(r.low?'<span class="flag">證據較少，列為對照</span>':'')+'</h3><p class="why">'+esc(r.why)+'</p>'
+ +'<h4>與你的哪些回答有關</h4><ul class="ev">'+(r.evidence.length?r.evidence.slice(0,6).map(e=>'<li>'+esc(e.text)+' <small>STAGE '+e.stage+'</small></li>').join(''):'<li class="mute">目前沒有直接相關的回答——它出現在這裡，是為了讓你有一個對照。</li>')+'</ul>'
+ +'<h4>需要探索的能力</h4><ul>'+r.abil.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>'
+ +'<h4>可能不適合、或需要注意的地方</h4><div class="warn">'+r.cautions.map(c=>'<p style="margin:0 0 6px">'+esc(c)+'</p>').join('')+'</div>'
+ +'<h4>可以嘗試的小型專案</h4><p style="margin:0">'+esc(r.proj)+'</p>'
+ +'<h4>一個幫助你判斷的問題</h4><p class="ask" style="margin:0">'+esc(r.ask)+'</p>'
+ +(editable?'<h4>讀完之後，你的感覺是？</h4><div class="seg">'+REACT.map(k=>'<button class="chip'+(k==='還不確定'?' unsure':'')+'" aria-pressed="'+(x.r===k)+'" data-act="react" data-r="'+r.id+'" data-v="'+k+'">'+k+'</button>').join('')+'</div><input type="text" style="margin-top:10px" placeholder="想記下的想法（可不填）" data-bind="rn:'+r.id+'" value="'+esc(x.note||'')+'" aria-label="對這條路線的想法">':(x.r||txt(x.note)?'<h4>你的感覺</h4><p style="margin:0">'+esc(x.r||'')+(txt(x.note)?'——'+esc(x.note):'')+'</p>':''))+'</article>'}
+function routesView(){const R=computeRoutes();return R.map(r=>routeCard(r,true)).join('')+'<p class="mute" style="font-size:14px">路線是根據你在前面標記的好奇、喜歡的過程、在意的問題與理想環境整理的。過去的經驗不會讓某條路線加分——會做，不等於想做。</p>'}
+
+function endView(){const lines=['你不需要今天就找到人生的答案。','方向不是一次選出來的，而是在一次次探索、嘗試與創造中逐漸形成的。','你的下一步，不必是偉大的計畫。','只要是你真正想踏出的那一步，就值得開始。'];
+ return'<main class="wrap end">'+compassSVG().replace('class="compass"','class="compass" style="width:min(50vw,200px)"')+'<div class="poem">'+lines.map((l,i)=>'<p style="animation-delay:'+(0.4+i*1.1)+'s">'+l+'</p>').join('')+'</div><h2 tabindex="-1" data-focus style="font-size:20px;color:var(--mute);font-weight:500">完成於 '+fmtDate(S.completedAt)+'</h2><div class="acts" style="margin-top:24px"><button class="btn gold" data-act="report">查看我的探索報告 '+IC.right+'</button><button class="btn" data-act="edit">回去修改答案</button></div></main>'}
+
+function reportView(){const R=buildReport();const pm=S.view==='print';
+ return'<main class="wrap rep"><div class="printnote"><span>這是列印版本。若沒有自動跳出列印視窗，請使用瀏覽器選單裡的「列印」，或在新分頁開啟此頁再列印。</span><span style="display:flex;gap:8px"><button class="btn" data-act="doprint">'+IC.print+'列印</button><button class="btn" data-act="report">返回</button></span></div>'
+ +'<header class="rh"><p class="mute" style="margin:0 0 6px">FIND YOUR NORTH · STARNING</p><h1 tabindex="-1" data-focus>MY NORTH</h1><p style="font-family:var(--serif);font-size:18px;color:var(--ink)">PERSONAL DISCOVERY REPORT</p><p>'+(S.completedAt?'完成日期：'+fmtDate(S.completedAt):'尚未完成全部階段——這是目前為止的報告')+'</p></header>'
+ +(pm?'':'<div class="tool noprint"><button class="btn share gold" data-act="share">'+IC.share+'分享給 STARNING 共同創辦人</button><button class="btn" data-act="ex-json">'+IC.dl+'下載 JSON</button><button class="btn" data-act="ex-md">'+IC.doc+'下載 Markdown</button><button class="btn" data-act="print">'+IC.print+'列印版本</button><button class="btn" data-act="copy-all">'+IC.copy+'複製完整資料</button></div>')
+ +'<div class="keys"><span><span class="tag S">你說的</span>你明確寫下的</span><span><span class="tag I">可能的傾向</span>根據回答推測，可能不準</span><span><span class="tag U">尚未確定</span>目前還無法判斷</span></div>'
+ +'<p class="mute" style="font-size:14px">這份報告不是心理診斷、智力評估或能力排名。每一項觀察都標出它來自哪個回答；推測的部分只是可能性，你比任何報告都更了解自己。</p>'
+ +R.sections.map((s,i)=>'<section class="sec"><h2><em>'+String(i+1).padStart(2,'0')+'</em>'+esc(s.title)+'</h2>'
+  +(s.bars&&s.bars.length?'<div class="bars">'+s.bars.map(b=>'<div class="b'+(b.try?' try':'')+'"><span>'+esc(b.name)+'</span><span class="t"><i style="width:'+(b.lv/4*100)+'%"></i></span><small>'+LV[b.lv]+'</small></div>').join('')+'</div><p class="mute" style="font-size:13px;margin:-8px 0 14px">長度＝好奇程度（不是能力）。金色＝想親自嘗試。</p>':'')
+  +(s.balance&&Object.keys(s.balance).length?'<div class="bal" style="margin-bottom:14px"><div class="stack">'+stackBar(s.balance)+'</div><div class="legend">'+BAL.map((k,j)=>s.balance[k]==null?'':'<span><i style="background:'+BALC[j]+'"></i>'+k+'：'+BALL[s.balance[k]]+'</span>').join('')+'</div></div>':'')
+  +(s.routes?s.routes.map(r=>routeCard(r,false)).join(''):'')
+  +(s.letter?'<div class="letter" style="margin-bottom:14px">'+esc(s.letter)+'</div>':'')
+  +(s.items.length?'<ul class="it">'+s.items.map(x=>'<li><span class="tag '+x.k+'">'+K[x.k]+'</span>'+esc(x.text)+(x.src?'<small>'+esc(x.src)+'</small>':'')+'</li>').join('')+'</ul>':(s.letter||s.routes||s.bars&&s.bars.length?'':'<p class="mute">這一部分還沒有回答。</p>'))
+  +(s.id==='unknown'&&s.skippedCount?'<p class="mute" style="font-size:14px;margin-top:10px">共有 '+s.skippedCount+' 題未回答，完整清單在匯出的資料裡。</p>':'')+'</section>').join('')
+ +(pm?'':'<div class="acts noprint" style="margin-top:28px"><button class="btn" data-act="edit">回去修改答案</button><button class="btn ghost" data-act="home">回到首頁</button></div>')+'</main>'}
+
+function menu(){const vis=visible(),cur=QBY[S.cur];const d=document.createElement('div');d.className='menu';d.id='menu';
+ d.innerHTML='<aside class="side" role="dialog" aria-modal="true" aria-label="目錄"><div><h3 style="font-size:20px">探索的航程</h3><button class="ib" data-act="closemenu" aria-label="關閉">'+IC.x+'</button></div><ol>'+STAGES.map(st=>{const qs=st.qs.filter(q=>vis.includes(q));return'<li><button data-act="jump" data-s="'+st.id+'" class="'+(cur&&cur.st===st&&S.view==='q'?'cur':'')+'"><em>'+st.no+'</em><span>'+esc(st.title)+'</span><small>'+qs.filter(answered).length+'/'+qs.length+'</small></button></li>'}).join('')+'</ol>'
+ +'<div class="grid"><button class="btn" data-act="report">查看目前的報告</button><button class="btn ghost" data-act="home">回到首頁</button><p class="mute" style="font-size:14px;margin:8px 0">進度會自動保存在這台裝置。你可以隨時停下，下次回來會從原處繼續。</p><button class="btn danger" data-act="wipe">'+IC.trash+'刪除本機保存的所有資料</button></div></aside>';
+ document.body.appendChild(d);d.querySelector('.ib').focus()}
+
+/* ---------- navigation ---------- */
+function go(id,intro){S.cur=id;S.view='q';S.intro=!!intro;save();render();window.scrollTo({top:0})}
+function next(){const vis=visible(),i=vis.indexOf(QBY[S.cur]);if(i<0){go(vis[0].id,true);return}
+ if(S.intro){S.intro=false;save();render();window.scrollTo({top:0});return}
+ const n=vis[i+1];if(!n){if(!S.completedAt)S.completedAt=new Date().toISOString();S.view='end';save();render();window.scrollTo({top:0});return}
+ go(n.id,n.st!==QBY[S.cur].st)}
+function back(){const vis=visible(),i=vis.indexOf(QBY[S.cur]);if(S.intro){if(i<=0){S.view='home';save();render();return}go(vis[i-1].id,false);return}
+ const q=QBY[S.cur];if(i>0&&vis[i-1].st!==q.st){go(q.id,true);return}if(i<=0){go(q.id,true);return}go(vis[i-1].id,false)}
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;if(b.closest('.menu')&&b.dataset.act!=='closemenu'){const m=$('#menu');if(m)m.remove()}
+ const act=b.dataset.act,qid=b.dataset.q,a=S.a;const rb=()=>{const el=$('#body');if(el&&QBY[S.cur])el.innerHTML=body(QBY[S.cur])};
+ switch(act){
+ case'home':S.view='home';save();render();window.scrollTo({top:0});break;
+ case'start':if(!S.startedAt)S.startedAt=new Date().toISOString();go(ALLQ[0].id,true);break;
+ case'resume':{if(!S.startedAt)S.startedAt=new Date().toISOString();const vis=visible();const id=QBY[S.cur]&&vis.includes(QBY[S.cur])?S.cur:(vis.find(q=>!answered(q))||vis[0]).id;go(id,S.cur?S.intro:true);break}
+ case'enter':case'next':case'skip':next();break;
+ case'back':back();break;
+ case'menu':menu();break;
+ case'closemenu':{const m=$('#menu');if(m)m.remove();break}
+ case'jump':{const st=STAGES.find(s=>s.id===b.dataset.s);const f=st.qs.find(q=>!q.when||q.when(S.a));go(f.id,true);break}
+ case'chip':{const v=b.dataset.v;const o=a[qid]||{sel:[]};const s=sel(o);o.sel=s.includes(v)?s.filter(x=>x!==v):s.concat(v);a[qid]=o;save();b.setAttribute('aria-pressed',o.sel.includes(v));break}
+ case'one':{const v=b.dataset.v;const o=a[qid]||{};o.sel=o.sel===v?'':v;a[qid]=o;save();rb();break}
+ case'rk-add':{const o=a[qid]||{order:[]};o.order=(o.order||[]).concat(b.dataset.v);o.unsure=false;a[qid]=o;save();rb();break}
+ case'rk-up':case'rk-down':case'rk-del':{const o=a[qid];const i=+b.dataset.i;const L=o.order;if(act==='rk-del')L.splice(i,1);else{const j=act==='rk-up'?i-1:i+1;[L[i],L[j]]=[L[j],L[i]]}save();rb();break}
+ case'unsure':{const o=a[qid]||{};o.unsure=!o.unsure;a[qid]=o;save();rb();break}
+ case'spec-clear':{const o=a[qid]||{};o.v=null;o.unsure=false;a[qid]=o;save();rb();break}
+ case'star':S.sel=b.dataset.f||null;save();refreshMap();if(S.sel&&window.innerWidth<700){const p=$('#panel');if(p)p.scrollIntoView({behavior:'smooth',block:'start'})}break;
+ case'lv':{const f=S.fields[b.dataset.f]||(S.fields[b.dataset.f]={});const n=+b.dataset.n;f.lv=f.lv===n?0:n;save();refreshMap();break}
+ case'try':{const f=S.fields[b.dataset.f]||(S.fields[b.dataset.f]={});const n=b.dataset.n==='1';f.try=f.try===n?undefined:n;save();refreshMap();break}
+ case'exp':{const f=S.fields[b.dataset.f]||(S.fields[b.dataset.f]={});const n=b.dataset.n;f.exp=f.exp===n?undefined:n;save();refreshMap();break}
+ case'addfield':{const inp=$('#newfield');const n=inp&&inp.value.trim();if(!n){toast('先寫下領域的名稱');break}if(allFields().some(f=>f.name===n)){toast('這個領域已經在星圖上了');break}const id='u'+Date.now().toString(36);S.custom.push({id,name:n.slice(0,24)});S.sel=id;save();refreshMap();break}
+ case'delfield':{const id=b.dataset.f;S.custom=S.custom.filter(c=>c.id!==id);delete S.fields[id];S.sel=null;save();refreshMap();break}
+ case'pkind':pkind=b.dataset.v;b.parentNode.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c===b));break;
+ case'addprob':{const t=$('#ptext').value.trim();if(!t){toast('先寫下一個問題');$('#ptext').focus();break}S.problems.push({id:'p'+Date.now().toString(36),text:t.slice(0,600),kind:pkind,who:$('#pwho').value.trim().slice(0,120),addedAt:new Date().toISOString()});save();rb();toast('已放進收集箱');break}
+ case'delprob':S.problems=S.problems.filter(p=>p.id!==b.dataset.id);save();rb();break;
+ case'react':{const r=a.s7_routes||(a.s7_routes={});const x=r[b.dataset.r]||(r[b.dataset.r]={});x.r=x.r===b.dataset.v?'':b.dataset.v;save();b.parentNode.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c.dataset.v===x.r));break}
+ case'report':S.view='report';save();render();window.scrollTo({top:0});break;
+ case'edit':{const vis=visible();go(vis[0].id,true);break}
+ case'ex-json':saveFile('my-north-'+stamp()+'.json',toJSON(),'application/json');break;
+ case'ex-md':saveFile('my-north-'+stamp()+'.md',toMD(),'text/markdown');break;
+ case'copy-all':copy(toMD()+'\n\n---\n\n## 完整資料（JSON）\n\n```json\n'+toJSON()+'\n```\n');break;
+ case'print':S.view='print';render();window.scrollTo({top:0});setTimeout(()=>{try{window.print()}catch(_){}},400);break;
+ case'doprint':try{window.print()}catch(_){toast('請使用瀏覽器選單裡的列印')}break;
+ case'share':shareDlg();break;
+ case'share-copy':case'share-dl':{const only=[...document.querySelectorAll('#dlg input[data-sec]:checked')].map(c=>c.dataset.sec);if(!only.length){toast('至少選一個部分');break}const md=toMD(only).replace('# MY NORTH — PERSONAL DISCOVERY REPORT','# MY NORTH — 分享給 STARNING 共同創辦人')+'\n\n_這份內容由我自己選擇要分享的部分。_\n';if(act==='share-copy')copy(md);else saveFile('my-north-share-'+stamp()+'.md',md,'text/markdown');break}
+ case'wipe':dialog('<h3>刪除本機保存的資料？</h3><p class="mute">這會清除這台裝置上所有的回答、星圖、問題收集箱與報告。這個動作無法復原。如果想保留，可以先到報告頁匯出。</p><div class="acts" style="justify-content:flex-end"><button class="btn" data-act="dlg-close">取消</button><button class="btn danger" data-act="wipe-yes">'+IC.trash+'確定刪除</button></div>');break;
+ case'wipe-yes':try{localStorage.removeItem(KEY)}catch(_){}S=fresh();closeDlg();render();toast('已刪除本機資料');break;
+ case'dlg-close':closeDlg();break;
+ case'dlg-copy':copy(shownText);break;
+ }});
+function stamp(){const d=new Date();return d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')}
+function shareDlg(){const R=buildReport();const def=['flow','curio','make','values','env','problems','routes','actions'];
+ dialog('<h3>分享給 STARNING 共同創辦人</h3><p class="mute" style="font-size:15px">網站不會自動傳送任何資料。你可以選擇要分享哪些部分，然後自己複製或下載，再用你習慣的方式傳給隊友。比較私人的部分預設沒有勾選。</p>'
+ +R.sections.map(s=>'<label class="ck"><input type="checkbox" data-sec="'+s.id+'"'+(def.includes(s.id)?' checked':'')+'>'+esc(s.title)+(s.id==='self'||s.id==='letter'?' <small class="mute">（較私人）</small>':'')+'</label>').join('')
+ +'<div class="acts" style="justify-content:flex-end;margin-top:14px"><button class="btn" data-act="dlg-close">取消</button><button class="btn" data-act="share-dl">'+IC.dl+'下載</button><button class="btn gold" data-act="share-copy">'+IC.copy+'複製分享內容</button></div>')}
+
+document.addEventListener('input',e=>{const el=e.target,bd=el.dataset&&el.dataset.bind;if(!bd)return;const[k,id,sub]=bd.split(':');const a=S.a;
+ if(k==='t')a[id]=el.value;
+ else if(k==='o'||k==='n'){const o=a[id]&&typeof a[id]==='object'?a[id]:{};o[k==='o'?'other':'note']=el.value;a[id]=o}
+ else if(k==='r'){const o=a[id]||{};o.v=+el.value;o.unsure=false;a[id]=o;const sp=$('#sp_'+id);if(sp)sp.classList.remove('unset');const sv=$('#sv_'+id);if(sv)sv.textContent=specWords(QBY[id],{v:o.v})}
+ else if(k==='b'){const o=a[id]||{vals:{}};o.vals=o.vals||{};o.vals[sub]=+el.value;o.unsure=false;a[id]=o;const i=BAL.indexOf(sub);const out=$('#bo_'+i);if(out)out.textContent=BALL[o.vals[sub]];el.parentNode.classList.remove('unset');const st=$('#bstack');if(st)st.innerHTML=stackBar(o.vals)}
+ else if(k==='w'){const f=S.fields[id]||(S.fields[id]={});f.why=el.value}
+ else if(k==='rn'){const r=a.s7_routes||(a.s7_routes={});(r[id]||(r[id]={})).note=el.value}
+ save()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#dlg'))closeDlg();else if($('#menu'))$('#menu').remove();else if(S.view==='print'){S.view='report';render()}}
+ const g=e.target.closest&&e.target.closest('g.st');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();g.dispatchEvent(new MouseEvent('click',{bubbles:true}))}
+ if(e.key==='Enter'&&e.target.id==='newfield'){e.preventDefault();$('[data-act=addfield]').click()}});
+window.addEventListener('afterprint',()=>{if(S.view==='print'){S.view='report';render()}});
+
+/* ---------- sky ---------- */
+const cv=$('#sky'),cx=cv.getContext('2d');let stars=[],raf=0;const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function sizeSky(){const d=Math.min(devicePixelRatio||1,2);cv.width=innerWidth*d;cv.height=innerHeight*d;cx.setTransform(d,0,0,d,0,0);const n=Math.round(innerWidth*innerHeight/7000);stars=Array.from({length:n},(_,i)=>({x:Math.random()*innerWidth,y:Math.random()*innerHeight,r:Math.random()*1.1+.2,p:Math.random()*6.28,s:Math.random()*.6+.2,w:Math.random()<.06}));paint(0)}
+function paint(t){cx.clearRect(0,0,innerWidth,innerHeight);for(const s of stars){const a=.25+.55*(.5+.5*Math.sin(s.p+t*.0006*s.s));cx.globalAlpha=a;cx.fillStyle=s.w?'#e5bf7a':'#dfe7f2';cx.beginPath();cx.arc(s.x,s.y,s.r,0,6.283);cx.fill()}cx.globalAlpha=1}
+let last=0;function loop(t){raf=requestAnimationFrame(loop);if(t-last<60||document.hidden||S.view==='print')return;last=t;paint(t)}
+sizeSky();addEventListener('resize',()=>{clearTimeout(window.__rs);window.__rs=setTimeout(sizeSky,150)});if(!still)raf=requestAnimationFrame(loop);
+
+if(S.view==='print')S.view='report';
+render();
+}
+</script>
+</body>
+</html>
